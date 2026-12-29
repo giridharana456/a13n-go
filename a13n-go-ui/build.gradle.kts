@@ -14,6 +14,7 @@ repositories {
 }
 
 dependencies {
+    implementation(project(":a13n-go-hui"))
     implementation(compose.runtime)
     implementation(compose.foundation)
     implementation(compose.material3)

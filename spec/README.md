@@ -14,6 +14,13 @@ Changes take effect on runtime restart. Disabling the App or its Harness
 contribution removes its tools from new runs. The host owns attachment capture
 and continuation compatibility.
 
+The cross-platform Kotlin/Compose architecture is defined in
+[Cross-Platform Application Architecture](platform-architecture.md). It keeps
+shared business logic in `a13n-go-core`, HUI HTTP/WebSocket binding in
+`a13n-go-hui`, shared Compose UI in `a13n-go-ui`, and Android/iOS/HarmonyOS
+mobile capabilities in `a13n-mobile`. Desktop hosts run their own native
+runtime and do not depend on `a13n-mobile`.
+
 The plugin also exposes an owner-only Mobile page through HUI.
 Its WebSocket carries model input and session events. The Python backend uses the native bridge for tool calls and a dedicated
 voice connection.

@@ -21,6 +21,7 @@ sourceSets {
 
 dependencies {
     implementation(project(":a13n-go-hui"))
+    implementation(project(":a13n-go-ui"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
 }

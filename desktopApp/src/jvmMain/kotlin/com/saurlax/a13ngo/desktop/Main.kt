@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import com.saurlax.a13ngo.ui.A13nGoTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
@@ -32,9 +33,6 @@ import androidx.compose.ui.window.application
 import com.saurlax.a13ngo.hui.HuiEndpoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-private val sidebarColor = Color(0xFFF5F5FA)
-private val accentColor = Color(0xFF4F46E5)
 
 fun main() = application {
     var open by remember { mutableStateOf(true) }
@@ -58,7 +56,7 @@ fun main() = application {
         onCloseRequest = { open = false },
         title = "a13n Go — Local Workspace",
     ) {
-        MaterialTheme {
+        A13nGoTheme {
             Surface(Modifier.fillMaxSize()) {
                 when {
                     endpoint != null -> NativeWorkspace(endpoint!!)
@@ -72,12 +70,13 @@ fun main() = application {
 
 @androidx.compose.runtime.Composable
 private fun NativeWorkspace(endpoint: HuiEndpoint) {
+    val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxSize()) {
         Column(
-            modifier = Modifier.width(248.dp).fillMaxHeight().background(sidebarColor).padding(20.dp),
+            modifier = Modifier.width(248.dp).fillMaxHeight().background(colors.surfaceVariant).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text("a13n Go", style = MaterialTheme.typography.headlineSmall, color = accentColor)
+            Text("a13n Go", style = MaterialTheme.typography.headlineSmall, color = colors.primary)
             Text("Local Workspace", style = MaterialTheme.typography.labelLarge)
             SidebarItem("Conversations", selected = true)
             SidebarItem("Inbox", selected = false)
@@ -91,8 +90,8 @@ private fun NativeWorkspace(endpoint: HuiEndpoint) {
         ) {
             Text("Conversations", style = MaterialTheme.typography.headlineMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(Color(0xFF16A34A), RoundedCornerShape(50)))
-                Text("Local HUI connected", color = Color(0xFF166534))
+                Box(Modifier.size(10.dp).background(colors.primary, RoundedCornerShape(50)))
+                Text("Local HUI connected", color = colors.primary)
             }
             Column(
                 modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFFE4E4EC), RoundedCornerShape(16.dp)).padding(24.dp),
@@ -108,7 +107,8 @@ private fun NativeWorkspace(endpoint: HuiEndpoint) {
 
 @androidx.compose.runtime.Composable
 private fun SidebarItem(label: String, selected: Boolean) {
-    val color = if (selected) accentColor else Color(0xFF52525B)
+    val colors = MaterialTheme.colorScheme
+    val color = if (selected) colors.primary else colors.onSurfaceVariant
     Text(label, color = color, style = MaterialTheme.typography.bodyLarge)
 }
 

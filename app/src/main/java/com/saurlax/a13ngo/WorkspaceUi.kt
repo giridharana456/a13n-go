@@ -31,7 +31,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.lightColorScheme
+import com.saurlax.a13ngo.ui.A13nGoTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,23 +55,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-private val workspaceColors = lightColorScheme(
-    primary = Color(0xFF4F46D1),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFEAE7FF),
-    onPrimaryContainer = Color(0xFF302585),
-    background = Color.White,
-    onBackground = Color(0xFF1D1B27),
-    surface = Color.White,
-    onSurface = Color(0xFF1D1B27),
-    surfaceVariant = Color(0xFFEFEDF6),
-    onSurfaceVariant = Color(0xFF575266),
-    outline = Color(0xFF81798F),
-)
-
 @Composable
-internal fun GoTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = workspaceColors, content = content)
+internal fun GoTheme(content: @Composable () -> Unit) = A13nGoTheme(content = content)
 
 @Composable
 internal fun WorkspaceChooser(onLocal: () -> Unit, onRemote: () -> Unit) {

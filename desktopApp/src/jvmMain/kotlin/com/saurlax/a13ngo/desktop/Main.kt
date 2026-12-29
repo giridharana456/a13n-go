@@ -1,7 +1,19 @@
 package com.saurlax.a13ngo.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -13,25 +25,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.awt.SwingPanel
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.saurlax.a13ngo.hui.HuiEndpoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private val sidebarColor = Color(0xFFF5F5FA)
+private val accentColor = Color(0xFF4F46E5)
+
 fun main() = application {
     var open by remember { mutableStateOf(true) }
     val runtime = remember { DesktopRuntime() }
-    val browser = remember { JavaFxBrowser() }
     var endpoint by remember { mutableStateOf<HuiEndpoint?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(Unit) {
-        onDispose {
-            browser.dispose()
-            runtime.close()
-        }
+        onDispose { runtime.close() }
     }
 
     LaunchedEffect(runtime) {
@@ -44,30 +56,75 @@ fun main() = application {
 
     Window(
         onCloseRequest = { open = false },
-        title = "a13n Go — Local HUI",
+        title = "a13n Go — Local Workspace",
     ) {
         MaterialTheme {
             Surface(Modifier.fillMaxSize()) {
                 when {
-                    endpoint != null -> {
-                        SwingPanel(
-                            modifier = Modifier.fillMaxSize(),
-                            factory = { browser.panel },
-                            update = { browser.load(endpoint!!.browserUrl) },
-                        )
-                    }
-                    error != null -> {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Failed to start local Harness UI: $error")
-                        }
-                    }
-                    else -> {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text("Starting local Harness UI…")
-                        }
-                    }
+                    endpoint != null -> NativeWorkspace(endpoint!!)
+                    error != null -> StartupError(error!!)
+                    else -> StartingWorkspace()
                 }
             }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun NativeWorkspace(endpoint: HuiEndpoint) {
+    Row(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier.width(248.dp).fillMaxHeight().background(sidebarColor).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text("a13n Go", style = MaterialTheme.typography.headlineSmall, color = accentColor)
+            Text("Local Workspace", style = MaterialTheme.typography.labelLarge)
+            SidebarItem("Conversations", selected = true)
+            SidebarItem("Inbox", selected = false)
+            SidebarItem("Plans", selected = false)
+            Spacer(Modifier.weight(1f))
+            Text("Desktop", style = MaterialTheme.typography.labelMedium, color = Color.Gray)
+        }
+        Column(
+            modifier = Modifier.fillMaxSize().padding(32.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            Text("Conversations", style = MaterialTheme.typography.headlineMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(Color(0xFF16A34A), RoundedCornerShape(50)))
+                Text("Local HUI connected", color = Color(0xFF166534))
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color(0xFFE4E4EC), RoundedCornerShape(16.dp)).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Harness UI workspace", style = MaterialTheme.typography.titleLarge)
+                Text("Native Compose Desktop is active. The local HUI runtime is ready for the shared conversation UI.")
+                Text(endpoint.origin, style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+            }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun SidebarItem(label: String, selected: Boolean) {
+    val color = if (selected) accentColor else Color(0xFF52525B)
+    Text(label, color = color, style = MaterialTheme.typography.bodyLarge)
+}
+
+@androidx.compose.runtime.Composable
+private fun StartingWorkspace() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text("Starting local workspace…")
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun StartupError(message: String) {
+    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Failed to start local workspace", style = MaterialTheme.typography.headlineSmall)
+            Text(message, color = MaterialTheme.colorScheme.error)
         }
     }
 }

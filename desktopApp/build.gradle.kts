@@ -19,24 +19,10 @@ sourceSets {
     }
 }
 
-val javafxVersion = "21.0.6"
-val javafxPlatform = when {
-    System.getProperty("os.name").startsWith("Mac", ignoreCase = true) ->
-        if (System.getProperty("os.arch") == "aarch64") "mac-aarch64" else "mac"
-    System.getProperty("os.name").startsWith("Windows", ignoreCase = true) -> "win"
-    else -> "linux"
-}
-
 dependencies {
     implementation(project(":a13n-go-hui"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
-    implementation("org.openjfx:javafx-base:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-graphics:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-controls:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-web:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-media:$javafxVersion:$javafxPlatform")
-    implementation("org.openjfx:javafx-swing:$javafxVersion:$javafxPlatform")
 }
 
 compose.desktop {
@@ -47,6 +33,7 @@ compose.desktop {
             packageVersion = "0.1.0"
             macOS {
                 bundleID = "com.saurlax.a13ngo.desktop"
+                iconFile = project.file("src/main/resources/a13n-go-icon.png")
             }
             windows {
                 packageName = "a13n Go"

@@ -1,0 +1,1 @@
+Package { name: "nix_kit", entry: "nix_kit.main" }

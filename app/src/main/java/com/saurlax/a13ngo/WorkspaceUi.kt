@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -56,17 +57,20 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 private val workspaceColors = lightColorScheme(
-    primary = Color(0xFF4F46D1),
+    primary = Color(0xFF5B4BE0),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFEAE7FF),
-    onPrimaryContainer = Color(0xFF302585),
-    background = Color.White,
+    primaryContainer = Color(0xFFE7E2FF),
+    onPrimaryContainer = Color(0xFF2B1E78),
+    secondaryContainer = Color(0xFFDDD6FF),
+    onSecondaryContainer = Color(0xFF231863),
+    background = Color(0xFFF9F8FE),
     onBackground = Color(0xFF1D1B27),
     surface = Color.White,
     onSurface = Color(0xFF1D1B27),
-    surfaceVariant = Color(0xFFEFEDF6),
-    onSurfaceVariant = Color(0xFF575266),
-    outline = Color(0xFF81798F),
+    surfaceVariant = Color(0xFFF2EFFB),
+    onSurfaceVariant = Color(0xFF5B556C),
+    outline = Color(0xFF857E96),
+    outlineVariant = Color(0xFFE4DFF0),
 )
 
 @Composable
@@ -76,22 +80,44 @@ internal fun GoTheme(content: @Composable () -> Unit) =
 @Composable
 internal fun WorkspaceChooser(onLocal: () -> Unit, onRemote: () -> Unit) {
     WorkspaceColumn {
-        Spacer(Modifier.height(36.dp))
+        Spacer(Modifier.height(40.dp))
         Box(
-            Modifier.size(72.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(24.dp)),
+            Modifier
+                .size(112.dp)
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Image(painterResource(R.drawable.a13n_logo), contentDescription = null, Modifier.size(64.dp))
+            Box(
+                Modifier.size(80.dp).background(MaterialTheme.colorScheme.surface, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(painterResource(R.drawable.a13n_logo), contentDescription = null, Modifier.size(64.dp))
+            }
         }
-        Spacer(Modifier.height(20.dp))
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.displaySmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+        )
         Spacer(Modifier.height(8.dp))
         Text(
             stringResource(R.string.workspace_choose),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(36.dp))
         WorkspaceOption(
             R.string.local_title, R.string.local_description, WorkspaceIcon.Local, onLocal,
         )
@@ -112,16 +138,17 @@ private fun WorkspaceOption(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(26.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+            Modifier.padding(horizontal = 18.dp, vertical = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(44.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                Modifier.size(48.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 WorkspaceGlyph(icon, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -145,10 +172,17 @@ internal fun GoHeader(@StringRes title: Int, onBack: () -> Unit) {
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = description }) {
-            WorkspaceGlyph(WorkspaceIcon.Back)
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                .size(40.dp)
+                .semantics { contentDescription = description },
+        ) {
+            WorkspaceGlyph(WorkspaceIcon.Back, color = MaterialTheme.colorScheme.onSurface)
         }
-        Text(stringResource(title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -256,8 +290,16 @@ internal fun WorkspaceStatus(
 
 @Composable
 private fun WorkspaceColumn(content: @Composable ColumnScope.() -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(scheme.primaryContainer.copy(alpha = 0.75f), scheme.background, scheme.background),
+                ),
+            )
+            .verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(

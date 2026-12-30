@@ -90,11 +90,17 @@ internal fun WorkspaceQuickLinks(
 
 @Composable
 private fun Shortcut(icon: ShortcutIcon, @StringRes label: Int, modifier: Modifier, open: () -> Unit) {
-    Surface(onClick = open, modifier = modifier, shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface) {
+    Surface(
+        onClick = open,
+        modifier = modifier.padding(horizontal = 3.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 1.dp,
+    ) {
         Column(
-            Modifier.padding(vertical = 4.dp),
+            Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             ShortcutGlyph(icon)
             Text(stringResource(label), style = MaterialTheme.typography.labelSmall, maxLines = 1,
@@ -156,7 +162,7 @@ private fun WorkspaceSearch(api: ChatApi, onThread: (ChatThread) -> Unit) {
             onValueChange = { input = it },
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).focusRequester(requester),
             placeholder = { Text(stringResource(R.string.search_hint)) },
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(50),
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),

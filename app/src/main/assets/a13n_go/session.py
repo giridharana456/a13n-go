@@ -40,6 +40,9 @@ PROMPT = (
 )
 LIVE_INTERACTION = (
     " Act on the latest request. Stop the previous plan when interrupted or corrected. "
+    "Be fast: when the last tool result already includes the current screen, do not re-read it; "\
+    "put every step you can already determine in one mobile_batch call, and use observe='none' "\
+    "between known intermediate steps, saving observe='both' for the final verification. "\
     "Group predictable actions in mobile_batch. Use run_code for drawing helpers or decisions that need new observations. "
     "Resolve details from context and the screen. Ask only for essential missing information. "
     "Before a sensitive commitment such as paying, sending, publishing, deleting, sharing private data "

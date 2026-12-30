@@ -100,16 +100,18 @@ internal class NativeMobileSession(private val api: ChatApi) {
         reply = ""
         tool = ""
         addBubble(true, trimmed)
+        LiveAvatarState.onUser(trimmed)
+        LiveAvatarState.onThinking()
         return true
     }
 
-    fun start(model: String, playback: Boolean, language: String) {
+    fun start(model: String, playback: Boolean, language: String, withVoice: Boolean = true) {
         if (socket != null) return
         bubbles.clear()
         issue = null
         phase = MobilePhase.Permission
         LiveAvatarState.bind(this, ::sendText, ::togglePause, ::stop)
-        val startMessage = JSONObject().put("model", model).put("voice", true)
+        val startMessage = JSONObject().put("model", model).put("voice", withVoice)
             .put("playback", playback).put("language", language).toString()
         socket = client.newWebSocket(api.mobileSocketRequest(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) = dispatch(webSocket) {
@@ -144,7 +146,7 @@ internal class NativeMobileSession(private val api: ChatApi) {
                     }
                     "tool" -> {
                         tool = message.optString("text")
-                        LiveAvatarState.onTool()
+                        LiveAvatarState.onTool(tool)
                     }
                     "assistant" -> {
                         val text = message.optString("text")
@@ -155,7 +157,7 @@ internal class NativeMobileSession(private val api: ChatApi) {
                     }
                     "turn" -> {
                         tool = ""
-                        LiveAvatarState.onTool()
+                        if (LiveAvatarState.work != VoiceSession.Work.THINKING) LiveAvatarState.onTool()
                     }
                     "notice" -> LiveAvatarState.onNotice(message.optString("text"))
                     "voice_unavailable" -> {

@@ -8,10 +8,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -19,13 +19,17 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -67,6 +71,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -83,6 +88,7 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
     var models by remember(api) { mutableStateOf<List<MobileModel>?>(null) }
     var preferredModelId by remember(preferences) { mutableStateOf(preferences.getString("model_id", null)) }
     var playback by remember { mutableStateOf(false) }
+    var voiceChat by remember(preferences) { mutableStateOf(preferences.getBoolean("voice", true)) }
     var modelMenu by remember { mutableStateOf(false) }
     var loading by remember(api) { mutableStateOf(true) }
     var refresh by remember(api) { mutableIntStateOf(0) }
@@ -124,6 +130,17 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
             }
         }
     }
+    val sendDraft: () -> Unit = {
+        val text = draft.trim()
+        if (text.isEmpty()) {
+            // Nothing typed: ignore.
+        } else if (NixWake.isWake(text)) {
+            session.localReply(wakeReply)
+            draft = ""
+        } else if (session.sendText(text)) {
+            draft = ""
+        }
+    }
 
     LaunchedEffect(session.phase, avatar.floating) {
         if (avatar.floating && session.phase != MobilePhase.Idle) FloatingAvatarService.start(context)
@@ -143,164 +160,206 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
     }
     DisposableEffect(session) { onDispose { session.dispose() } }
 
-    RefreshPanel(
-        refreshing = refresh != 0 && loading,
-        onRefresh = { if (canEdit) refresh++ },
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        val colors = MaterialTheme.colorScheme
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            colors.primaryContainer.copy(alpha = 0.85f),
-                            colors.surfaceVariant.copy(alpha = 0.35f),
-                            colors.surface,
-                        ),
+    val colors = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        colors.primaryContainer.copy(alpha = 0.9f),
+                        colors.surface,
+                        colors.surface,
                     ),
-                )
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                ),
+            ),
+    ) {
+        RefreshPanel(
+            refreshing = refresh != 0 && loading,
+            onRefresh = { if (canEdit) refresh++ },
+            modifier = Modifier.fillMaxSize(),
         ) {
-            // Hero stage: glowing avatar, Nix name and status line.
             Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 132.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (avatar.viewMode == AvatarViewMode.VoiceOnly) {
-                    Surface(shape = CircleShape, color = colors.surface, modifier = Modifier.size(128.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            if (loading || session.phase == MobilePhase.Connecting || session.phase == MobilePhase.Closing) {
-                                AnimatedGoLogo(Modifier.size(72.dp))
-                            } else {
-                                Image(painterResource(R.drawable.a13n_logo), contentDescription = null, modifier = Modifier.size(72.dp))
+                // Header: brand, status, and current model.
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.live_avatar),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                        )
+                        val status = when {
+                            !idle && !live && session.phase != MobilePhase.Closing -> stringResource(session.phase.label)
+                            live && session.paused -> stringResource(R.string.mobile_paused)
+                            live && LiveAvatarState.work == com.saurlax.a13ngo.mobile.VoiceSession.Work.THINKING ->
+                                stringResource(R.string.avatar_state_thinking)
+                            live && LiveAvatarState.toolName.isNotBlank() ->
+                                stringResource(R.string.avatar_state_acting) + " · " + LiveAvatarState.toolName
+                            live -> stringResource(avatarState.label)
+                            else -> stringResource(R.string.avatar_state_idle)
+                        }
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    FilledTonalButton(
+                        onClick = { setupOpen = !setupOpen },
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        enabled = selected != null,
+                    ) {
+                        Text(
+                            selected?.name ?: stringResource(R.string.mobile_setup),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+
+                // Avatar stage with soft ambient glow and a status pill.
+                Box(
+                    Modifier.fillMaxWidth().heightIn(min = 220.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(260.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(
+                                        colors.primary.copy(alpha = 0.30f),
+                                        colors.primary.copy(alpha = 0.10f),
+                                        Color.Transparent,
+                                    ),
+                                ),
+                            ),
+                    )
+                    if (avatar.viewMode == AvatarViewMode.VoiceOnly) {
+                        Surface(shape = CircleShape, color = colors.surface, modifier = Modifier.size(140.dp)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                if (loading || session.phase == MobilePhase.Connecting || session.phase == MobilePhase.Closing) {
+                                    AnimatedGoLogo(Modifier.size(72.dp))
+                                } else {
+                                    Image(painterResource(R.drawable.a13n_logo), contentDescription = null, modifier = Modifier.size(72.dp))
+                                }
                             }
+                        }
+                    } else {
+                        val compact = avatar.viewMode == AvatarViewMode.Compact || !idle
+                        LiveAvatarCanvas(
+                            style = avatar.style,
+                            state = avatarState,
+                            tone = avatarTone,
+                            motion = avatar.motion,
+                            modifier = Modifier.size((if (compact) 170.dp else 230.dp) * avatar.avatarSize),
+                        )
+                    }
+                }
+
+                // Primary start / end pill plus live quick actions.
+                if (selected != null) {
+                    Button(
+                        enabled = !loading && session.phase != MobilePhase.Closing,
+                        shape = RoundedCornerShape(50),
+                        colors = if (!idle) {
+                            ButtonDefaults.buttonColors(
+                                containerColor = colors.error,
+                                contentColor = colors.onError,
+                            )
+                        } else {
+                            ButtonDefaults.buttonColors()
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                        onClick = {
+                            if (!idle) session.stop()
+                            else {
+                                issue = null
+                                session.start(selected.id, playback && voiceChat, language, voiceChat)
+                            }
+                        },
+                    ) {
+                        val label = when {
+                            idle -> R.string.live_start
+                            live || session.phase == MobilePhase.Closing -> R.string.live_end
+                            else -> android.R.string.cancel
+                        }
+                        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+                    }
+                } else if (loading) {
+                    Text(
+                        stringResource(R.string.live_checking),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center,
+                    )
+                } else if (models?.isEmpty() == true) {
+                    Text(
+                        stringResource(R.string.live_models_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (live) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        FilledTonalButton(
+                            onClick = { session.setControlPaused(!session.paused) },
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(if (session.paused) R.string.mobile_resume else R.string.mobile_pause),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        FilledTonalButton(
+                            enabled = !session.paused,
+                            onClick = { session.toggleMute() },
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                stringResource(if (LiveAvatarState.muted) R.string.mobile_unmute else R.string.mobile_mute),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = { toggleFloating(!avatar.floating) },
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(stringResource(if (avatar.floating) R.string.mobile_floating_on else R.string.mobile_floating_off), maxLines = 1)
                         }
                     }
                 } else {
-                    val compact = avatar.viewMode == AvatarViewMode.Compact || !idle
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier
-                                .size((if (compact) 150.dp else 240.dp) * avatar.avatarSize)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.radialGradient(
-                                        listOf(
-                                            colors.primary.copy(alpha = 0.28f),
-                                            colors.primaryContainer.copy(alpha = 0.15f),
-                                            Color.Transparent,
-                                        ),
-                                    ),
-                                ),
-                        ) {
-                            LiveAvatarCanvas(
-                                style = avatar.style,
-                                state = avatarState,
-                                tone = avatarTone,
-                                motion = avatar.motion,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    }
-                }
-                Text(
-                    stringResource(R.string.live_avatar),
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onSurface,
-                )
-                val status = when {
-                    !idle && session.phase != MobilePhase.Live && session.phase != MobilePhase.Closing -> stringResource(session.phase.label)
-                    live && session.paused -> stringResource(R.string.mobile_paused)
-                    live -> stringResource(avatarState.label)
-                    else -> stringResource(R.string.avatar_state_idle)
-                }
-                Text(
-                    status,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-
-            // Control dock: primary pill button plus live quick controls.
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = colors.surface,
-                tonalElevation = 2.dp,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (selected != null) {
-                        Button(
-                            enabled = !loading && session.phase != MobilePhase.Closing,
-                            shape = RoundedCornerShape(50),
-                            colors = if (!idle) {
-                                ButtonDefaults.buttonColors(
-                                    containerColor = colors.error,
-                                    contentColor = colors.onError,
-                                )
-                            } else {
-                                ButtonDefaults.buttonColors()
-                            },
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
-                            onClick = {
-                                if (!idle) session.stop()
-                                else {
-                                    issue = null
-                                    session.start(selected.id, playback, language)
-                                }
-                            },
-                        ) {
-                            val label = when {
-                                idle -> R.string.live_start
-                                live || session.phase == MobilePhase.Closing -> R.string.live_end
-                                else -> android.R.string.cancel
-                            }
-                            Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
-                        }
-                    } else if (loading) {
-                        Text(
-                            stringResource(R.string.live_checking),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    } else if (models?.isEmpty() == true) {
-                        Text(
-                            stringResource(R.string.live_models_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (live) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            FilledTonalButton(
-                                onClick = { session.setControlPaused(!session.paused) },
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(if (session.paused) R.string.mobile_resume else R.string.mobile_pause))
-                            }
-                            FilledTonalButton(
-                                enabled = !session.paused,
-                                onClick = { session.toggleMute() },
-                                shape = RoundedCornerShape(50),
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(stringResource(if (LiveAvatarState.muted) R.string.mobile_unmute else R.string.mobile_mute))
-                            }
-                        }
-                    }
                     Row(
                         Modifier.fillMaxWidth()
                             .toggleable(avatar.floating, role = Role.Switch) { toggleFloating(it) }
@@ -316,126 +375,164 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
                         Switch(checked = avatar.floating, onCheckedChange = null)
                     }
                 }
-            }
 
-            // Setup card (model and playback) while idle.
-            if (canEdit && selected != null) {
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = colors.surface,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                        TextButton(onClick = { setupOpen = !setupOpen }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.mobile_setup) + if (setupOpen) "  ▴" else "  ▾")
-                        }
-                        if (setupOpen) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Box {
-                                    FilledTonalButton(
-                                        onClick = { modelMenu = true },
-                                        shape = RoundedCornerShape(50),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) { Text(selected.name) }
-                                    DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
-                                        models.orEmpty().forEach { model ->
-                                            DropdownMenuItem(text = { Text(model.name) }, onClick = {
-                                                preferredModelId = model.id
-                                                preferences.edit().putString("model_id", model.id).apply()
-                                                modelMenu = false
-                                            })
-                                        }
+                issue?.let {
+                    ChatIssueText(it)
+                    if (models == null) TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.retry)) }
+                }
+
+                // Setup sheet: model and playback.
+                if (canEdit && selected != null) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colors.surface,
+                        tonalElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Box(Modifier.fillMaxWidth()) {
+                                FilledTonalButton(
+                                    onClick = { modelMenu = true },
+                                    shape = RoundedCornerShape(50),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(selected.name) }
+                                DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                                    models.orEmpty().forEach { model ->
+                                        DropdownMenuItem(text = { Text(model.name) }, onClick = {
+                                            preferredModelId = model.id
+                                            preferences.edit().putString("model_id", model.id).apply()
+                                            modelMenu = false
+                                        })
                                     }
                                 }
-                                Row(
-                                    Modifier.fillMaxWidth()
-                                        .toggleable(playback, enabled = canEdit, role = Role.Switch) { playback = it }
-                                        .padding(vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
+                            }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .toggleable(voiceChat, enabled = canEdit, role = Role.Switch) {
+                                        voiceChat = it
+                                        preferences.edit().putBoolean("voice", it).apply()
+                                    }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(Modifier.weight(1f)) {
                                     Text(
-                                        stringResource(R.string.live_playback),
-                                        Modifier.weight(1f),
+                                        stringResource(R.string.mobile_voice),
                                         style = MaterialTheme.typography.bodyLarge,
                                     )
-                                    Switch(checked = playback, onCheckedChange = null, enabled = canEdit)
+                                    Text(
+                                        stringResource(R.string.mobile_voice_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = colors.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(checked = voiceChat, onCheckedChange = null, enabled = canEdit)
+                            }
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .toggleable(playback, enabled = canEdit && voiceChat, role = Role.Switch) { playback = it }
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    stringResource(R.string.live_playback),
+                                    Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (canEdit && voiceChat) colors.onSurface else colors.onSurfaceVariant,
+                                )
+                                Switch(checked = playback && voiceChat, onCheckedChange = null, enabled = canEdit && voiceChat)
+                            }
+                            if (models != null) {
+                                TextButton(onClick = openModels, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.live_add))
                                 }
                             }
                         }
                     }
                 }
-                if (models != null) TextButton(onClick = openModels) { Text(stringResource(R.string.live_add)) }
-            }
 
-            issue?.let {
-                ChatIssueText(it)
-                if (models == null) TextButton(onClick = { refresh++ }) { Text(stringResource(R.string.retry)) }
-            }
-
-            // Avatar and app settings sheet.
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = colors.surface,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-                    TextButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.fillMaxWidth()) {
-                        Text(stringResource(if (settingsOpen) R.string.mobile_settings_hide else R.string.mobile_settings_toggle))
-                    }
-                    if (settingsOpen) {
-                        AvatarSettingsPanel(avatar, onChange = { setAvatar(it) })
-                    }
-                }
-            }
-
-            if (live) {
-                if (session.bubbles.isNotEmpty() || LiveAvatarState.errorText != null) {
-                    LiveChatBubbles(session.bubbles, LiveAvatarState.errorText)
-                }
+                // Collapsible avatar and app settings.
                 Surface(
-                    shape = RoundedCornerShape(28.dp),
+                    shape = RoundedCornerShape(24.dp),
                     color = colors.surface,
-                    tonalElevation = 3.dp,
+                    tonalElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = draft,
-                            onValueChange = { if (it.length <= 4096) draft = it },
-                            modifier = Modifier.weight(1f),
-                            placeholder = { Text(stringResource(R.string.avatar_chat_hint)) },
-                            shape = RoundedCornerShape(50),
-                            maxLines = 4,
-                        )
-                        Button(
-                            enabled = draft.isNotBlank(),
-                            shape = CircleShape,
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                            onClick = {
-                                val text = draft.trim()
-                                if (text.isEmpty()) return@Button
-                                if (NixWake.isWake(text)) {
-                                    session.localReply(wakeReply)
-                                    draft = ""
-                                } else if (session.sendText(text)) {
-                                    draft = ""
-                                }
-                            },
-                        ) { Text(stringResource(R.string.avatar_send)) }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                        TextButton(onClick = { settingsOpen = !settingsOpen }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(if (settingsOpen) R.string.mobile_settings_hide else R.string.mobile_settings_toggle))
+                        }
+                        if (settingsOpen) {
+                            AvatarSettingsPanel(avatar, onChange = { setAvatar(it) })
+                        }
                     }
                 }
-            } else {
-                Spacer(Modifier.size(8.dp))
+
+                if (live) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = colors.surface,
+                        tonalElevation = 1.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(Modifier.padding(12.dp)) {
+                            if (session.bubbles.isNotEmpty() || LiveAvatarState.errorText != null) {
+                                LiveChatBubbles(session.bubbles, LiveAvatarState.errorText)
+                            } else {
+                                Text(
+                                    stringResource(R.string.live_caption_placeholder),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    session.issue?.let { ChatIssueText(ChatIssue(it)) }
+                } else {
+                    Spacer(Modifier.size(4.dp))
+                }
             }
-            session.issue?.let { ChatIssueText(ChatIssue(it)) }
+        }
+
+        // Sticky composer like an assistant app: always at the bottom.
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp, 28.dp, 0.dp, 0.dp),
+            color = colors.surface,
+            tonalElevation = 6.dp,
+            shadowElevation = 8.dp,
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { if (it.length <= 4096) draft = it },
+                    modifier = Modifier.weight(1f),
+                    enabled = live,
+                    placeholder = { Text(stringResource(R.string.avatar_chat_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    shape = RoundedCornerShape(50),
+                    maxLines = 4,
+                )
+                Button(
+                    enabled = live && draft.isNotBlank(),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    onClick = sendDraft,
+                ) { Text(stringResource(R.string.avatar_send)) }
+            }
         }
     }
 }
@@ -447,7 +544,7 @@ private fun LiveChatBubbles(bubbles: List<LiveChatBubble>, error: String?) {
         if (bubbles.isNotEmpty() || error != null) scroll.animateScrollTo(scroll.maxValue)
     }
     Column(
-        Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(scroll),
+        Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(scroll),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         bubbles.forEach { bubble ->
@@ -486,11 +583,10 @@ private fun LiveBubbleRow(fromUser: Boolean, text: String, error: Boolean = fals
                 color = when {
                     fromUser -> colors.primary
                     error -> colors.errorContainer
-                    else -> colors.surface
+                    else -> colors.surfaceVariant
                 },
-                tonalElevation = if (fromUser) 0.dp else 1.dp,
                 modifier = Modifier
-                    .widthIn(max = 290.dp)
+                    .widthIn(max = 280.dp)
                     .combinedClickable(onClick = {}, onLongClick = {
                         clipboard.setText(AnnotatedString(text))
                         Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()

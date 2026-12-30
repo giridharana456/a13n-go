@@ -393,4 +393,7 @@
     <string name="mobile_settings_hide">收起设置</string>
     <string name="mobile_floating_on">悬浮头像已开</string>
     <string name="mobile_floating_off">悬浮头像</string>
+    <string name="mobile_ghost">幽灵</string>
+    <string name="mobile_voice">语音对话</string>
+    <string name="mobile_voice_hint">关闭后仅用文字，回复更快。</string>
 </resources>

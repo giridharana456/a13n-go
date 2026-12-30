@@ -67,6 +67,8 @@ internal object LiveAvatarState {
         private set
     var userText by mutableStateOf("")
         private set
+    var toolName by mutableStateOf("")
+        private set
     var errorText by mutableStateOf<String?>(null)
         private set
     var tone by mutableStateOf(AvatarTone.Calm)
@@ -111,6 +113,7 @@ internal object LiveAvatarState {
         speaking = false
         reply = ""
         userText = ""
+        toolName = ""
         errorText = null
         problem = false
         tone = AvatarTone.Calm
@@ -133,6 +136,7 @@ internal object LiveAvatarState {
         speaking = false
         reply = ""
         userText = ""
+        toolName = ""
         errorText = null
         problem = false
         state = AvatarState.Idle
@@ -203,9 +207,20 @@ internal object LiveAvatarState {
         errorText = null
         problem = false
         updateReply(text)
+        toolName = ""
         speaking = true
         main.removeCallbacks(speakOff)
         main.postDelayed(speakOff, speakDuration(text))
+        refresh()
+    }
+
+    fun onThinking() {
+        if (!active) return
+        errorText = null
+        problem = false
+        work = VoiceSession.Work.THINKING
+        toolName = ""
+        stopSpeaking()
         refresh()
     }
 
@@ -218,11 +233,12 @@ internal object LiveAvatarState {
         refresh()
     }
 
-    fun onTool() {
+    fun onTool(tool: String = "") {
         if (!active) return
         errorText = null
         problem = false
         work = VoiceSession.Work.ACTING
+        if (tool.isNotBlank()) toolName = tool.trim().take(48)
         stopSpeaking()
         refresh()
     }

@@ -13,6 +13,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -35,13 +39,19 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /** Floating, movable avatar bubble with a live speech bubble, text input and a hold-to-open action row. */
 class FloatingAvatarService : Service() {
     companion object {
         const val SNOOZE_MS = 60 * 60 * 1000L
+        private const val REMINDER_MS = 45 * 60 * 1000L
+        private const val NOTIFICATION_CHANNEL = "floating_avatar"
         private const val ACTION_SHOW = "com.saurlax.a13ngo.action.FLOATING_SHOW"
         private const val ACTION_SNOOZE = "com.saurlax.a13ngo.action.FLOATING_SNOOZE"
+        private const val ACTION_GHOST = "com.saurlax.a13ngo.action.FLOATING_GHOST"
+        private const val ACTION_GHOST_ON = "com.saurlax.a13ngo.action.FLOATING_GHOST_ON"
+        private const val ACTION_GHOST_OFF = "com.saurlax.a13ngo.action.FLOATING_GHOST_OFF"
 
         fun start(context: Context) {
             launch(context, null)
@@ -57,6 +67,10 @@ class FloatingAvatarService : Service() {
 
         fun showNow(context: Context) {
             launch(context, ACTION_SHOW)
+        }
+
+        fun syncGhost(context: Context) {
+            launch(context, ACTION_GHOST)
         }
 
         private fun launch(context: Context, action: String?) {
@@ -107,6 +121,22 @@ class FloatingAvatarService : Service() {
         if (actions.visibility == View.VISIBLE) actions.visibility = View.GONE else setExpanded(!expanded)
     }
     private val showTask = Runnable { restoreAfterSnooze() }
+    private var localBubble = ""
+    private var localUntil = 0L
+    private var lastReminderAt = SystemClock.uptimeMillis()
+    private var reminderIndex = 0
+    private val clearLocal = Runnable {
+        if (SystemClock.uptimeMillis() >= localUntil) {
+            localBubble = ""
+            refresh()
+        }
+    }
+    private val reminderTick = object : Runnable {
+        override fun run() {
+            checkReminder()
+            handler.postDelayed(this, 60_000L)
+        }
+    }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -142,22 +172,10 @@ class FloatingAvatarService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate() {
         super.onCreate()
-        val channelId = "floating_avatar"
-        val notifications = getSystemService(NotificationManager::class.java)
-        notifications?.createNotificationChannel(
-            NotificationChannel(channelId, getString(R.string.avatar_floating), NotificationManager.IMPORTANCE_LOW),
+        getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(NOTIFICATION_CHANNEL, getString(R.string.avatar_floating), NotificationManager.IMPORTANCE_LOW),
         )
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = Notification.Builder(this, channelId)
-            .setSmallIcon(R.drawable.ic_live_notice)
-            .setContentTitle(getString(R.string.live_avatar))
-            .setContentText(getString(R.string.avatar_floating_hint))
-            .setContentIntent(open)
-            .setOngoing(true)
-            .build()
+        val notification = buildNotification(AvatarPrefs.isGhost(this))
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(1001, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -335,6 +353,7 @@ class FloatingAvatarService : Service() {
                     handler.removeCallbacks(singleTap)
                     handler.removeCallbacks(longPress)
                     handler.postDelayed(longPress, 450)
+                    gazeFrom(event)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -350,11 +369,14 @@ class FloatingAvatarService : Service() {
                         params.y = (startY + dy.toInt()).coerceIn(0, (metrics.heightPixels - root.height).coerceAtLeast(0))
                         windowManager.updateViewLayout(root, params)
                     }
+                    gazeFrom(event)
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     handler.removeCallbacks(longPress)
+                    avatar.look(0f, 0f)
                     if (!moved && !longPressed && event.actionMasked == MotionEvent.ACTION_UP) {
+                        avatar.pat()
                         val now = SystemClock.uptimeMillis()
                         if (now - lastTap < ViewConfiguration.getDoubleTapTimeout()) {
                             handler.removeCallbacks(singleTap)
@@ -390,6 +412,8 @@ class FloatingAvatarService : Service() {
             root.visibility = View.INVISIBLE
             handler.postDelayed(showTask, remaining)
         }
+        applyGhost()
+        handler.postDelayed(reminderTick, 60_000L)
         refresh()
     }
 
@@ -406,6 +430,15 @@ class FloatingAvatarService : Service() {
                 root.visibility = View.VISIBLE
             }
             ACTION_SNOOZE -> snooze()
+            ACTION_GHOST -> applyGhost()
+            ACTION_GHOST_ON -> {
+                AvatarPrefs.setGhost(this, true)
+                applyGhost()
+            }
+            ACTION_GHOST_OFF -> {
+                AvatarPrefs.setGhost(this, false)
+                applyGhost()
+            }
         }
         refresh()
         return START_NOT_STICKY
@@ -483,6 +516,12 @@ class FloatingAvatarService : Service() {
     private fun sendInput() {
         val text = input.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
+        if (NixWake.isWake(text)) {
+            input.setText("")
+            showLocalBubble(getString(R.string.nix_wake_reply), 6000L)
+            avatar.pat()
+            return
+        }
         if (LiveAvatarState.send(text)) {
             input.setText("")
         } else {
@@ -505,6 +544,7 @@ class FloatingAvatarService : Service() {
         }
         val text = when {
             LiveAvatarState.errorText != null -> LiveAvatarState.errorText.orEmpty()
+            localBubble.isNotBlank() && SystemClock.uptimeMillis() < localUntil -> localBubble
             settings.quiet -> ""
             LiveAvatarState.reply.isNotBlank() -> LiveAvatarState.reply
             expanded -> LiveAvatarState.userText
@@ -533,6 +573,83 @@ class FloatingAvatarService : Service() {
         }
         pauseButton.text = getString(if (LiveAvatarState.paused) R.string.mobile_resume else R.string.mobile_pause)
         pauseAction.text = pauseButton.text
+        if (::params.isInitialized) {
+            val ghostOn = (params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0
+            if (AvatarPrefs.isGhost(this) != ghostOn) applyGhost()
+        }
+    }
+
+    private fun gazeFrom(event: MotionEvent) {
+        val w = avatar.width.coerceAtLeast(1)
+        val h = avatar.height.coerceAtLeast(1)
+        avatar.look(event.x / w * 2f - 1f, event.y / h * 2f - 1f)
+    }
+
+    private fun showLocalBubble(text: String, millis: Long = 9000L) {
+        if (text.isBlank()) return
+        localBubble = text
+        localUntil = SystemClock.uptimeMillis() + millis
+        bubbleDismissed = null
+        handler.removeCallbacks(clearLocal)
+        handler.postDelayed(clearLocal, millis)
+        refresh()
+    }
+
+    private fun checkReminder() {
+        if (!LiveAvatarState.active) return
+        val settings = AvatarPrefs.load(this)
+        if (!settings.breakReminders || settings.quiet || hidden || settings.ghost || expanded) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastReminderAt < REMINDER_MS) return
+        lastReminderAt = now
+        val label = when (reminderIndex % 3) {
+            0 -> R.string.reminder_break_1
+            1 -> R.string.reminder_break_2
+            else -> R.string.reminder_break_3
+        }
+        reminderIndex++
+        showLocalBubble(getString(label), 12000L)
+        avatar.pat()
+    }
+
+    private fun buildNotification(ghost: Boolean): Notification {
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val toggle = PendingIntent.getService(
+            this, 2,
+            Intent(this, FloatingAvatarService::class.java).setAction(if (ghost) ACTION_GHOST_OFF else ACTION_GHOST_ON),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, NOTIFICATION_CHANNEL)
+            .setSmallIcon(R.drawable.ic_live_notice)
+            .setContentTitle(getString(R.string.live_avatar))
+            .setContentText(getString(if (ghost) R.string.avatar_ghost_on_action else R.string.avatar_floating_hint))
+            .setContentIntent(open)
+            .addAction(0, getString(if (ghost) R.string.avatar_ghost_on_action else R.string.avatar_ghost_off_action), toggle)
+            .setOngoing(true)
+            .build()
+    }
+
+    private fun applyGhost() {
+        if (!::params.isInitialized || !::root.isInitialized) return
+        val ghost = AvatarPrefs.isGhost(this)
+        if (ghost) {
+            if (expanded) setExpanded(false)
+            if (::actions.isInitialized) actions.visibility = View.GONE
+        }
+        val flags = if (ghost) params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        else params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        if (params.flags != flags) {
+            params.flags = flags
+            try {
+                windowManager.updateViewLayout(root, params)
+            } catch (_: IllegalArgumentException) {
+                // The window was already removed.
+            }
+        }
+        getSystemService(NotificationManager::class.java)?.notify(1001, buildNotification(ghost))
     }
 
     override fun onDestroy() {
@@ -555,16 +672,58 @@ private class FloatingAvatarView(context: Context) : View(context) {
     private var tone = AvatarTone.Calm
     private var motion = AvatarMotion()
     private var time = 1_000L
+    private var gazeX = 0f
+    private var gazeY = 0f
+    private var gazeTargetX = 0f
+    private var gazeTargetY = 0f
+    private var petStart = 0L
+    private var spinStart = 0L
+    private var lastShake = 0L
+    private var gravityX = 0f
+    private var gravityY = 0f
+    private var gravityZ = 0f
+    private val sensors: SensorManager? by lazy {
+        context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+    }
+    private val shake = object : SensorEventListener {
+        override fun onSensorChanged(event: SensorEvent) {
+            val x = event.values[0]
+            val y = event.values[1]
+            val z = event.values[2]
+            gravityX = gravityX * 0.8f + x * 0.2f
+            gravityY = gravityY * 0.8f + y * 0.2f
+            gravityZ = gravityZ * 0.8f + z * 0.2f
+            val dx = x - gravityX
+            val dy = y - gravityY
+            val dz = z - gravityZ
+            val linear = sqrt(dx * dx + dy * dy + dz * dz)
+            val now = SystemClock.uptimeMillis()
+            if (linear > 24f && now - lastShake > 1600L) {
+                lastShake = now
+                spin()
+            }
+        }
+
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+    }
     private val tick = object : Runnable {
         override fun run() {
-            time = SystemClock.uptimeMillis()
+            val now = SystemClock.uptimeMillis()
+            time = now
+            gazeX += (gazeTargetX - gazeX) * 0.3f
+            gazeY += (gazeTargetY - gazeY) * 0.3f
+            if (abs(gazeX - gazeTargetX) < 0.01f) gazeX = gazeTargetX
+            if (abs(gazeY - gazeTargetY) < 0.01f) gazeY = gazeTargetY
             invalidate()
-            if (animating()) postOnAnimation(this)
+            if (animating(now)) postOnAnimation(this)
         }
     }
 
-    private fun animating(): Boolean =
-        !motion.reduceMotion && (state != AvatarState.Idle || motion.idleAnimation)
+    private fun petActive(now: Long) = now - petStart in 0..1200L
+    private fun spinActive(now: Long) = now - spinStart in 0..900L
+    private fun gazeActive() = gazeX != gazeTargetX || gazeY != gazeTargetY
+    private fun animating(now: Long = SystemClock.uptimeMillis()): Boolean =
+        !motion.reduceMotion && (state != AvatarState.Idle || motion.idleAnimation || petActive(now) || spinActive(now) || gazeActive())
 
     fun update(style: AvatarStyle, state: AvatarState, tone: AvatarTone, motion: AvatarMotion) {
         this.style = style
@@ -572,24 +731,63 @@ private class FloatingAvatarView(context: Context) : View(context) {
         this.tone = tone
         this.motion = motion
         removeCallbacks(tick)
-        if (animating()) postOnAnimation(tick) else {
+        val now = SystemClock.uptimeMillis()
+        if (animating(now)) postOnAnimation(tick) else {
             time = 1_000L
+            gazeX = 0f
+            gazeY = 0f
+            gazeTargetX = 0f
+            gazeTargetY = 0f
             invalidate()
         }
     }
 
+    fun pat() {
+        if (motion.reduceMotion) return
+        petStart = SystemClock.uptimeMillis()
+        kick()
+    }
+
+    fun spin() {
+        if (motion.reduceMotion) return
+        spinStart = SystemClock.uptimeMillis()
+        kick()
+    }
+
+    fun look(x: Float, y: Float) {
+        if (motion.reduceMotion) return
+        gazeTargetX = x.coerceIn(-1f, 1f)
+        gazeTargetY = y.coerceIn(-1f, 1f)
+        kick()
+    }
+
+    private fun kick() {
+        removeCallbacks(tick)
+        postOnAnimation(tick)
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sensor ->
+            sensors?.registerListener(shake, sensor, SensorManager.SENSOR_DELAY_UI)
+        }
         if (animating()) postOnAnimation(tick)
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(tick)
+        sensors?.unregisterListener(shake)
         super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        AvatarRenderer.draw(canvas, width.toFloat(), height.toFloat(), style, state, tone, time, motion)
+        val now = SystemClock.uptimeMillis()
+        val petAge = if (petStart > 0L) (now - petStart) / 1000f else -1f
+        val spinAge = if (spinStart > 0L) (now - spinStart) / 1000f else -1f
+        AvatarRenderer.draw(
+            canvas, width.toFloat(), height.toFloat(), style, state, tone, time, motion,
+            gazeX = gazeX, gazeY = gazeY, petAge = petAge, spinAge = spinAge,
+        )
     }
 }

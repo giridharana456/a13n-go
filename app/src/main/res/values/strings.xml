@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">a13n Go</string>
+    <string name="app_name" translatable="false">Nix AI</string>
     <string name="retry">Retry</string>
     <string name="workspace_choose">Choose where Harness runs.</string>
     <string name="local_title">Run on this phone</string>
@@ -54,14 +54,14 @@
     <string name="launching">Starting Harness UI…</string>
     <string name="connecting">Connecting to local server…</string>
     <string name="opening">Opening Harness UI…</string>
-    <string name="mobile_name">a13n Go Live Mobile</string>
+    <string name="mobile_name">Nix AI Live Mobile</string>
     <string name="mobile_allow">Allow</string>
-    <string name="mobile_access">Open Accessibility in Android Settings, select a13n Go under installed services, and turn it on. Then try again.</string>
+    <string name="mobile_access">Open Accessibility in Android Settings, select Nix AI under installed services, and turn it on. Then try again.</string>
     <string name="mobile_back">Go back</string>
     <string name="mobile_description">After you grant access, the model can read visible controls and operate apps automatically.</string>
     <string name="mobile_share">Allow cross-app control for this run, starting with %1$s (%2$s)? Visible text may reach the model and be saved in chat. Access continues when you return to Go.\n\nActions including sending, deleting and paying can run without an Android confirmation. Touching the screen does not pause control. Pause or end from the notification.</string>
     <string name="mobile_control">Control</string>
-    <string name="mobile_need_notifications">Enable notifications for a13n Go to pause or stop cross-app control.</string>
+    <string name="mobile_need_notifications">Enable notifications for Nix AI to pause or stop cross-app control.</string>
     <string name="mobile_chat">Mobile control</string>
     <string name="mobile_control_detail">Cross-app control is active. Use Pause before taking over.</string>
     <string name="voice_thinking">Think</string>
@@ -70,7 +70,7 @@
     <string name="mobile_paused">Paused</string>
     <string name="mobile_resume">Resume</string>
     <string name="voice_start">Start Live Mobile</string>
-    <string name="voice_accessibility_setup">In Accessibility, select a13n Go under installed services and enable it. Return to Go to continue to screen sharing.</string>
+    <string name="voice_accessibility_setup">In Accessibility, select Nix AI under installed services and enable it. Return to Nix AI to continue to screen sharing.</string>
     <string name="voice_consent">Allow AI to read and operate visible screens, including Home, Settings and Go, for this session? The selected model receives microphone audio and can request screenshots, app names and package names. Actions run without individual approval prompts. Replies can appear in public notifications. Touching the screen does not pause control. Pause or end from the notification.</string>
     <string name="voice_listening">Listening</string>
     <string name="voice_muted">Microphone muted</string>
@@ -155,7 +155,7 @@
     <string name="chat_history_days">%1$dd</string>
     <string name="chat_new">New conversation</string>
     <string name="chat_open_web">Open Web UI</string>
-    <string name="chat_live_mobile">Live Mobile</string>
+    <string name="chat_live_mobile">Nix AI Live</string>
     <string name="chat_welcome">What are we working on?</string>
     <string name="chat_welcome_hint">Ask a question or give Harness a task.</string>
     <string name="native_setup_title">Connect a model</string>
@@ -259,8 +259,8 @@
     <string name="inbox_close">Close</string>
     <string name="inbox_open_thread">Open conversation</string>
     <string name="settings_projects">Projects</string>
-    <string name="live_start">Start Live Mobile</string>
-    <string name="live_end">End Live Mobile</string>
+    <string name="live_start">Start Nix AI</string>
+    <string name="live_end">End Nix AI</string>
     <string name="live_connecting">Connecting to the realtime model…</string>
     <string name="live_permission">Waiting for Android permissions…</string>
     <string name="live_active">Live Mobile is active</string>
@@ -270,7 +270,7 @@
     <string name="live_playback">Play spoken replies</string>
     <string name="live_models_empty">Connect OpenAI Realtime or Gemini Live to get started.</string>
     <string name="live_enable_accessibility">Enable accessibility</string>
-    <string name="live_enable_accessibility_hint">Select a13n Go under installed services in Accessibility and turn it on. Then return here and tap Start Live Mobile.</string>
+    <string name="live_enable_accessibility_hint">Select Nix AI under installed services in Accessibility and turn it on. Then return here and tap Start Nix AI.</string>
     <string name="live_open_accessibility">Open Android settings</string>
     <string name="live_connect_failed">Could not connect to Live Mobile.</string>
     <string name="live_voice_unavailable">Check accessibility, microphone, notifications and screen sharing.</string>
@@ -355,12 +355,12 @@
     <string name="chat_export_markdown">Export as Markdown</string>
     <string name="chat_export_empty">Nothing to export yet</string>
     <string name="live_caption_placeholder">The avatar will repeat what I say and show what I type here.</string>
-    <string name="live_avatar">Avatar</string>
+    <string name="live_avatar">Nix</string>
     <string name="live_text_hint">Type to chat with the avatar…</string>
     <string name="live_text_send">Send</string>
-    <string name="tile_live">Live Mobile</string>
-    <string name="tile_end">End Live</string>
-    <string name="tile_live_start">Start Live Mobile</string>
+    <string name="tile_live">Nix AI</string>
+    <string name="tile_end">End Nix AI</string>
+    <string name="tile_live_start">Start Nix AI Live</string>
     <string name="shortcut_inbox">Inbox</string>
     <string name="avatar_size">Avatar size</string>
     <string name="avatar_quiet">Quiet mode</string>
@@ -373,4 +373,25 @@
     <string name="avatar_action_size">Size</string>
     <string name="avatar_action_hide_hour">Hide 1h</string>
     <string name="chat_copied">Copied</string>
+    <string name="nix_wake_reply">Hey! Nix here. What can I do for you?</string>
+    <string name="avatar_ghost">Ghost mode (tap-through)</string>
+    <string name="avatar_ghost_hint">The avatar stays visible but touches pass through to apps underneath. Turn it off from the Quick Settings tile or the avatar notification.</string>
+    <string name="avatar_ghost_on_action">Ghost mode is on. Tap to turn off</string>
+    <string name="avatar_ghost_off_action">Turn on ghost mode</string>
+    <string name="tile_ghost">Nix ghost</string>
+    <string name="tile_ghost_on">Tap-through on</string>
+    <string name="tile_ghost_off">Tap-through off</string>
+    <string name="avatar_reminders">Break and water reminders</string>
+    <string name="avatar_reminders_hint">The floating avatar reminds you to stretch, rest your eyes and drink water every 45 minutes.</string>
+    <string name="reminder_break_1">You have been on your phone for a while. Stretch your shoulders and rest your eyes.</string>
+    <string name="reminder_break_2">Sip some water and roll your shoulders. Nix will wait for you.</string>
+    <string name="reminder_break_3">Look at something far away for 20 seconds to rest your eyes.</string>
+    <string name="mobile_controls">Controls</string>
+    <string name="mobile_mute">Mute mic</string>
+    <string name="mobile_unmute">Unmute mic</string>
+    <string name="mobile_setup">Model and playback</string>
+    <string name="mobile_settings_toggle">Avatar and app settings</string>
+    <string name="mobile_settings_hide">Hide settings</string>
+    <string name="mobile_floating_on">Floating avatar on</string>
+    <string name="mobile_floating_off">Floating avatar</string>
 </resources>

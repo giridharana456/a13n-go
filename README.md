@@ -1,4 +1,4 @@
-<h1 align="center">a13n Go</h1>
+<h1 align="center">Nix AI</h1>
 
 <p align="center">
   Run <a href="https://github.com/converge-ai-labs/agent-foundation/tree/main/packages/a13n-harness-ui">Harness UI</a> on your Android phone or connect to your own server.<br>
@@ -38,7 +38,7 @@ from the sidebar. Pick a realtime model or tap **Add realtime model**.
 Choose OpenAI Realtime or Gemini Live and enter an API key or select a saved
 one. Saving selects the new model for Mobile without changing your chat model.
 Turn on **Play spoken replies** if you want audio. It defaults to off each time
-you open the page. Tap **Start Live Mobile**, enable accessibility for a13n Go
+you open the page. Tap **Start Live Mobile**, enable accessibility for Nix AI
 if prompted, then return to Go and continue setup. Confirm cross-app control
 and allow microphone access, notifications and screen sharing. Go takes you
 to the Home screen.
@@ -104,7 +104,7 @@ a conversation, a workspace list, settings or the current Web UI page.
 ## Getting started
 
 [Build and install the APK](#development) on an **ARM64 device running Android 11 or later**.
-Open **a13n Go** and choose where Harness runs.
+Open **Nix AI** and choose where Harness runs.
 
 ### Run on this phone
 

@@ -83,6 +83,8 @@ internal data class AvatarSettings(
     val speakReplies: Boolean = false,
     val avatarSize: Float = 1f,
     val quiet: Boolean = false,
+    val ghost: Boolean = false,
+    val breakReminders: Boolean = true,
 ) {
     val motion get() = AvatarMotion(intensity, idleAnimation, reduceMotion)
 }
@@ -100,6 +102,8 @@ internal object AvatarPrefs {
     private const val SPEAK = "chat_speak_replies"
     private const val SIZE = "avatar_size"
     private const val QUIET = "avatar_quiet"
+    private const val GHOST = "avatar_ghost"
+    private const val REMINDERS = "avatar_break_reminders"
     private const val HIDDEN_UNTIL = "avatar_hidden_until"
 
     fun load(context: Context): AvatarSettings {
@@ -121,6 +125,8 @@ internal object AvatarPrefs {
             speakReplies = prefs.getBoolean(SPEAK, false),
             avatarSize = prefs.getFloat(SIZE, 1f).coerceIn(0.7f, 1.6f),
             quiet = prefs.getBoolean(QUIET, false),
+            ghost = prefs.getBoolean(GHOST, false),
+            breakReminders = prefs.getBoolean(REMINDERS, true),
         )
     }
 
@@ -137,7 +143,17 @@ internal object AvatarPrefs {
             .putBoolean(SPEAK, settings.speakReplies)
             .putFloat(SIZE, settings.avatarSize)
             .putBoolean(QUIET, settings.quiet)
+            .putBoolean(GHOST, settings.ghost)
+            .putBoolean(REMINDERS, settings.breakReminders)
             .apply()
+    }
+
+    fun isGhost(context: Context): Boolean =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(GHOST, false)
+
+    fun setGhost(context: Context, value: Boolean) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putBoolean(GHOST, value).apply()
     }
 
     fun hiddenUntil(context: Context): Long =
@@ -361,6 +377,23 @@ internal fun AvatarSettingsPanel(
         }
         Text(
             stringResource(R.string.avatar_quiet_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ToggleRow(stringResource(R.string.avatar_ghost), settings.ghost) {
+            onChange(settings.copy(ghost = it))
+            FloatingAvatarService.syncGhost(context)
+        }
+        Text(
+            stringResource(R.string.avatar_ghost_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ToggleRow(stringResource(R.string.avatar_reminders), settings.breakReminders) {
+            onChange(settings.copy(breakReminders = it))
+        }
+        Text(
+            stringResource(R.string.avatar_reminders_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

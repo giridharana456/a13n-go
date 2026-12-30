@@ -41,6 +41,10 @@ internal object AvatarRenderer {
         tone: AvatarTone,
         timeMs: Long,
         motion: AvatarMotion,
+        gazeX: Float = 0f,
+        gazeY: Float = 0f,
+        petAge: Float = -1f,
+        spinAge: Float = -1f,
     ) {
         if (width <= 1f || height <= 1f) return
         val s = min(width, height)
@@ -54,6 +58,18 @@ internal object AvatarRenderer {
         val bob = if (reduced) 0f else sin(sec * 0.9f) * s * 0.012f * intensity
         val r = s * (0.32f + if (idle) sin(sec * 1.5f) * 0.008f * intensity else 0f)
         val headY = cy + bob
+        val petK = if (!reduced && petAge in 0f..1.2f) 1f - petAge / 1.2f else 0f
+        val wobble = if (petK > 0f) sin(petAge * 24f) * petK * (0.4f + 0.6f * intensity) else 0f
+        val spinP = if (!reduced && spinAge in 0f..0.9f) spinAge / 0.9f else -1f
+        val spinAngle = if (spinP >= 0f) 720f * (1f - (1f - spinP) * (1f - spinP)) else 0f
+        val transformed = wobble != 0f || spinAngle != 0f
+        if (transformed) {
+            canvas.save()
+            canvas.translate(cx, cy)
+            if (spinAngle != 0f) canvas.rotate(spinAngle)
+            canvas.scale(1f + 0.16f * wobble, 1f - 0.16f * wobble)
+            canvas.translate(-cx, -cy)
+        }
         val accent = if (state == AvatarState.Error) 0xFFEF4444.toInt() else style.accent
         val soft = if (state == AvatarState.Error) 0xFFFCA5A5.toInt() else style.soft
         val toneHappy = tone in setOf(
@@ -336,8 +352,16 @@ internal object AvatarRenderer {
                     val rect = RectF(ex - eyeW * scale, eyeY - eyeH * scale + curiousRaise, ex + eyeW * scale, eyeY + eyeH * scale + curiousRaise)
                     paint.color = featureColor
                     canvas.drawOval(rect, paint)
+                    val gx = gazeX.coerceIn(-1f, 1f) * eyeW * 0.42f
+                    val gy = gazeY.coerceIn(-1f, 1f) * eyeH * 0.34f
+                    if (gx != 0f || gy != 0f) {
+                        paint.color = withAlpha(style.soft, 215)
+                        canvas.drawCircle(ex + gx, eyeY + gy + curiousRaise, eyeW * 0.36f, paint)
+                        paint.color = featureColor
+                        canvas.drawCircle(ex + gx * 1.2f, eyeY + gy * 1.2f + curiousRaise, eyeW * 0.2f, paint)
+                    }
                     paint.color = withAlpha(Color.WHITE, 220)
-                    canvas.drawCircle(ex - eyeW * 0.28f, eyeY - eyeH * 0.3f + curiousRaise, r * 0.035f, paint)
+                    canvas.drawCircle(ex + gx - eyeW * 0.28f, eyeY + gy - eyeH * 0.3f + curiousRaise, r * 0.035f, paint)
                     paint.color = featureColor
                 }
             }
@@ -426,6 +450,36 @@ internal object AvatarRenderer {
             }
         }
         paint.style = Paint.Style.FILL
+
+        if (petK > 0f) {
+            val rise = (petAge / 1.2f).coerceIn(0f, 1f)
+            paint.style = Paint.Style.FILL
+            for (i in 0..2) {
+                val hx = cx + (i - 1) * r * 0.58f + sin(petAge * 7f + i * 1.3f) * r * 0.08f
+                val hy = headY - r * 1.0f - rise * r * (0.45f + i * 0.12f)
+                val hs = r * (0.15f + 0.03f * (i % 2))
+                paint.color = withAlpha(0xFFFB7185.toInt(), ((1f - rise) * 255f).toInt())
+                drawHeart(canvas, hx, hy, hs, paint)
+            }
+        }
+        if (spinP >= 0f) {
+            paint.style = Paint.Style.FILL
+            paint.color = withAlpha(0xFFFFE066.toInt(), ((1f - spinP) * 230f).toInt())
+            for (i in 0..5) {
+                val a = spinP * 5f + i * (PI.toFloat() / 3f)
+                drawSparkle(canvas, cx + cos(a) * r * 1.15f, headY + sin(a) * r * 1.15f, s * 0.035f, a, paint)
+            }
+        }
+        if (transformed) canvas.restore()
+    }
+
+    private fun drawHeart(canvas: Canvas, x: Float, y: Float, size: Float, paint: Paint) {
+        val path = Path()
+        path.moveTo(x, y + size * 0.75f)
+        path.cubicTo(x - size * 1.25f, y - size * 0.1f, x - size * 0.55f, y - size * 0.95f, x, y - size * 0.3f)
+        path.cubicTo(x + size * 0.55f, y - size * 0.95f, x + size * 1.25f, y - size * 0.1f, x, y + size * 0.75f)
+        path.close()
+        canvas.drawPath(path, paint)
     }
 
     private fun drawOrbit(

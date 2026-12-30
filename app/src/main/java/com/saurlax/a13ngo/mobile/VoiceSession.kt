@@ -92,6 +92,8 @@ internal class VoiceSession(
         if (mic != Mic.PAUSED) setInput(if (muted) Mic.LISTENING else Mic.MUTED)
     }
 
+    fun toggleMute() = toggle()
+
     fun pauseInput() {
         work = Work.IDLE
         main.removeCallbacks(expireReply)

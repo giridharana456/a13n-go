@@ -69,6 +69,17 @@ internal class NativeMobileSession(private val api: ChatApi) {
 
     fun togglePause() = setControlPaused(!paused)
 
+    fun toggleMute() {
+        voice?.toggleMute()
+    }
+
+    fun localReply(text: String) {
+        if (text.isBlank()) return
+        reply = text
+        addBubble(false, text)
+        LiveAvatarState.onAssistant(text)
+    }
+
     /** Samples the native voice session so the avatar can follow speech and work state. */
     fun refreshLive() {
         val active = voice ?: return

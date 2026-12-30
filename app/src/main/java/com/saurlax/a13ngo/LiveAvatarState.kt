@@ -271,3 +271,16 @@ internal object LiveAvatarState {
     private fun speakDuration(text: String): Long =
         (2200L + text.length * 55L).coerceIn(2200L, 15000L)
 }
+
+/** Wake phrase handling for the Nix AI avatar ("Hey Nix"). */
+internal object NixWake {
+    private val exact = setOf("nix", "heynix", "hinix", "hellonix", "heynixai", "你好nix", "嗨nix", "nix你好", "nix在吗")
+    private val prefixes = listOf("heynix", "hinix", "hellonix", "你好nix", "嗨nix", "heynixai")
+
+    fun isWake(text: String): Boolean {
+        val norm = text.lowercase().filter { it.isLetterOrDigit() }
+        if (norm.isEmpty()) return false
+        if (norm in exact) return true
+        return norm.length <= 40 && prefixes.any { norm.startsWith(it) }
+    }
+}

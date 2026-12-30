@@ -18,16 +18,33 @@ internal enum class AvatarState(@param:StringRes val label: Int) {
     Error(R.string.avatar_state_error),
 }
 
-internal enum class AvatarTone { Calm, Happy, Curious, Concerned }
+internal enum class AvatarTone {
+    Calm, Happy, Curious, Concerned, Excited, Sad, Surprised, Confused, Sleepy, Playful,
+    Proud, Grateful, Serious, Shy, Brave, Bored, Hopeful, Annoyed, Thoughtful,
+}
 
 internal fun avatarToneOf(text: String): AvatarTone {
     val lower = text.lowercase()
-    val concerned = listOf("sorry", "error", "failed", "can't", "cannot", "unable", "错误", "失败", "抱歉", "无法")
-    val happy = listOf("done", "success", "great", "ready", "finished", "completed", "好的", "完成", "成功", "太棒")
+    fun has(vararg words: String) = words.any { lower.contains(it) }
     return when {
-        concerned.any { lower.contains(it) } -> AvatarTone.Concerned
+        has("sorry", "error", "failed", "can't", "cannot", "unable", "错误", "失败", "抱歉", "无法") -> AvatarTone.Concerned
+        has("sad", "unfortunately", "miss you", "cry", "伤心", "难过", "遗憾") -> AvatarTone.Sad
+        has("angry", "annoying", "stop it", "hate", "生气", "讨厌", "烦人") -> AvatarTone.Annoyed
+        has("wow", "awesome", "amazing", "yay", "let's go", "太棒", "哇塞", "好耶") -> AvatarTone.Excited
+        has("haha", "lol", "hehe", "funny", "joke", "哈哈", "搞笑", "嘻嘻") -> AvatarTone.Playful
+        has("congrats", "well done", "proud", "nailed it", "恭喜", "厉害", "干得漂亮") -> AvatarTone.Proud
+        has("thank", "thanks", "grateful", "appreciate", "谢谢", "感谢") -> AvatarTone.Grateful
+        has("hope", "soon", "wish", "looking forward", "期待", "希望") -> AvatarTone.Hopeful
+        has("sleep", "tired", "yawn", "good night", "sleepy", "晚安", "困了", "睡觉") -> AvatarTone.Sleepy
+        has("bored", "nothing to do", "无聊") -> AvatarTone.Bored
+        has("shy", "blush", "害羞", "不好意思") -> AvatarTone.Shy
+        has("brave", "don't worry", "i've got this", "放心", "勇敢", "交给我") -> AvatarTone.Brave
+        has("important", "serious", "careful", "be careful", "注意", "严重", "小心") -> AvatarTone.Serious
+        has("let me think", "maybe", "perhaps", "hmm", "我想想", "也许", "嗯") -> AvatarTone.Thoughtful
+        has("wait", "really?", "what?", "huh", "为什么", "什么", "真的吗") -> AvatarTone.Surprised
+        has("confused", "not sure", "unclear", "confusing", "不确定", "困惑") -> AvatarTone.Confused
         text.contains('?') || text.contains('？') -> AvatarTone.Curious
-        happy.any { lower.contains(it) } -> AvatarTone.Happy
+        has("done", "success", "great", "ready", "finished", "completed", "好的", "完成", "成功", "太棒") -> AvatarTone.Happy
         else -> AvatarTone.Calm
     }
 }

@@ -321,6 +321,8 @@
     <string name="avatar_style_fox">狐狸</string>
     <string name="avatar_style_robot">机器人</string>
     <string name="avatar_style_stardust">星尘</string>
+    <string name="avatar_style_bloom">花漾</string>
+    <string name="avatar_style_galaxy">星河</string>
     <string name="avatar_view_mode">头像显示方式</string>
     <string name="avatar_view_voice">仅语音</string>
     <string name="avatar_view_above">头像在对话上方</string>

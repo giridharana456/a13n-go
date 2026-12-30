@@ -20,6 +20,8 @@ internal enum class AvatarStyle(@param:StringRes val label: Int, val accent: Int
     Fox(R.string.avatar_style_fox, 0xFFF59E0B.toInt(), 0xFFFDE2A7.toInt()),
     Robot(R.string.avatar_style_robot, 0xFF22D3EE.toInt(), 0xFFC7F5FD.toInt()),
     Stardust(R.string.avatar_style_stardust, 0xFFF472B6.toInt(), 0xFFFBCFE8.toInt()),
+    Bloom(R.string.avatar_style_bloom, 0xFFFB7185.toInt(), 0xFFFFE4E6.toInt()),
+    Galaxy(R.string.avatar_style_galaxy, 0xFF6366F1.toInt(), 0xFFE0E7FF.toInt()),
 }
 
 internal data class AvatarMotion(
@@ -54,6 +56,17 @@ internal object AvatarRenderer {
         val headY = cy + bob
         val accent = if (state == AvatarState.Error) 0xFFEF4444.toInt() else style.accent
         val soft = if (state == AvatarState.Error) 0xFFFCA5A5.toInt() else style.soft
+        val toneHappy = tone in setOf(
+            AvatarTone.Happy, AvatarTone.Excited, AvatarTone.Playful, AvatarTone.Proud,
+            AvatarTone.Grateful, AvatarTone.Hopeful, AvatarTone.Shy,
+        )
+        val toneCurious = tone in setOf(
+            AvatarTone.Curious, AvatarTone.Surprised, AvatarTone.Confused, AvatarTone.Thoughtful,
+        )
+        val toneConcerned = tone in setOf(
+            AvatarTone.Concerned, AvatarTone.Sad, AvatarTone.Annoyed, AvatarTone.Serious,
+        )
+        val toneSleepy = tone in setOf(AvatarTone.Sleepy, AvatarTone.Bored)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         // Aura glow.
@@ -185,6 +198,40 @@ internal object AvatarRenderer {
                     drawSparkle(canvas, cx + cos(angle) * radius, headY + sin(angle) * radius, size, angle, paint)
                 }
             }
+            AvatarStyle.Bloom -> {
+                paint.style = Paint.Style.FILL
+                val sway = if (idle) sin(sec * 1.4f) * 0.08f * intensity else 0f
+                for (i in 0..4) {
+                    val angle = -1.5f + i * 0.75f + sway
+                    val px = cx + cos(angle - PI.toFloat() / 2f) * r * 0.92f
+                    val py = headY + sin(angle - PI.toFloat() / 2f) * r * 0.92f - r * 0.55f
+                    paint.color = withAlpha(if (i % 2 == 0) accent else soft, 220)
+                    canvas.drawOval(
+                        RectF(px - r * 0.14f, py - r * 0.09f, px + r * 0.14f, py + r * 0.09f), paint,
+                    )
+                }
+                paint.color = 0xFFFFE066.toInt()
+                canvas.drawCircle(cx, headY - r * 0.9f, r * 0.11f, paint)
+            }
+            AvatarStyle.Galaxy -> {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = s * 0.028f
+                paint.color = withAlpha(accent, 200)
+                val tilt = -s * 0.12f
+                canvas.save()
+                canvas.rotate(-18f, cx, headY)
+                canvas.drawOval(RectF(cx - r * 1.42f, headY + tilt, cx + r * 1.42f, headY + tilt + r * 0.48f), paint)
+                canvas.restore()
+                paint.style = Paint.Style.FILL
+                val orbit = sec * 0.7f * intensity + 1.2f
+                paint.color = soft
+                canvas.drawCircle(
+                    cx + cos(orbit) * r * 1.35f,
+                    headY + sin(orbit) * r * 0.26f + r * 0.12f,
+                    r * 0.09f, paint,
+                )
+                paint.strokeCap = Paint.Cap.BUTT
+            }
             AvatarStyle.Muse -> Unit
         }
 
@@ -224,6 +271,27 @@ internal object AvatarRenderer {
             paint.color = withAlpha(0xFF0F172A.toInt(), 225)
             canvas.drawRoundRect(RectF(cx - r * 0.72f, headY - r * 0.42f, cx + r * 0.72f, headY + r * 0.14f), r * 0.2f, r * 0.2f, paint)
         }
+        if (style == AvatarStyle.Bloom) {
+            paint.color = withAlpha(0xFFB91C1C.toInt(), 170)
+            val leaf = Path()
+            leaf.moveTo(cx + r * 0.1f, headY - r * 0.86f)
+            leaf.quadTo(cx + r * 0.5f, headY - r * 1.2f, cx + r * 0.72f, headY - r * 0.82f)
+            leaf.quadTo(cx + r * 0.42f, headY - r * 0.8f, cx + r * 0.1f, headY - r * 0.86f)
+            leaf.close()
+            canvas.drawPath(leaf, paint)
+        }
+        if (style == AvatarStyle.Galaxy) {
+            paint.color = withAlpha(accent, 150)
+            val band = Path()
+            band.moveTo(cx - r * 0.95f, headY - r * 0.42f)
+            band.quadTo(cx, headY - r * 1.08f, cx + r * 0.9f, headY - r * 0.36f)
+            band.quadTo(cx, headY - r * 0.78f, cx - r * 0.95f, headY - r * 0.42f)
+            band.close()
+            canvas.drawPath(band, paint)
+            paint.color = withAlpha(soft, 230)
+            drawSparkle(canvas, cx - r * 0.55f, headY - r * 0.62f, s * 0.03f, sec * 0.4f, paint)
+            drawSparkle(canvas, cx + r * 0.48f, headY - r * 0.7f, s * 0.024f, sec * 0.4f, paint)
+        }
 
         // Face geometry.
         val eyeY = headY - r * 0.13f
@@ -238,7 +306,7 @@ internal object AvatarRenderer {
 
         for (side in intArrayOf(-1, 1)) {
             val ex = cx + side * eyeDx
-            val curiousRaise = if (tone == AvatarTone.Curious && side == -1) -r * 0.05f else 0f
+            val curiousRaise = if (toneCurious && side == -1) -r * 0.05f else 0f
             when {
                 closedEyes || blink -> {
                     paint.style = Paint.Style.STROKE
@@ -249,7 +317,7 @@ internal object AvatarRenderer {
                     paint.strokeCap = Paint.Cap.BUTT
                     paint.style = Paint.Style.FILL
                 }
-                tone == AvatarTone.Happy -> {
+                toneHappy -> {
                     paint.style = Paint.Style.STROKE
                     paint.strokeWidth = r * 0.06f
                     paint.strokeCap = Paint.Cap.ROUND
@@ -260,7 +328,11 @@ internal object AvatarRenderer {
                     paint.style = Paint.Style.FILL
                 }
                 else -> {
-                    val scale = if (tone == AvatarTone.Concerned) 0.86f else 1f
+                    val scale = when {
+                        toneConcerned -> 0.86f
+                        toneSleepy -> 1f - 0.22f * abs(sin(sec * 0.6f)) * (if (reduced) 0.2f else 1f)
+                        else -> 1f
+                    }
                     val rect = RectF(ex - eyeW * scale, eyeY - eyeH * scale + curiousRaise, ex + eyeW * scale, eyeY + eyeH * scale + curiousRaise)
                     paint.color = featureColor
                     canvas.drawOval(rect, paint)
@@ -269,15 +341,16 @@ internal object AvatarRenderer {
                     paint.color = featureColor
                 }
             }
-            if (tone == AvatarTone.Concerned || tone == AvatarTone.Curious) {
+            if (toneConcerned || toneCurious || toneSleepy) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = r * 0.045f
                 paint.strokeCap = Paint.Cap.ROUND
                 paint.color = featureColor
                 val browY = eyeY - eyeH - r * 0.13f + curiousRaise
-                val tilt = when (tone) {
-                    AvatarTone.Concerned -> if (side == -1) r * 0.07f else -r * 0.07f
-                    AvatarTone.Curious -> if (side == -1) -r * 0.09f else 0f
+                val tilt = when {
+                    toneConcerned -> if (side == -1) r * 0.07f else -r * 0.07f
+                    toneCurious -> if (side == -1) -r * 0.09f else 0f
+                    toneSleepy -> if (side == -1) -r * 0.015f else r * 0.015f
                     else -> 0f
                 }
                 canvas.drawLine(ex - eyeW * 0.8f, browY - tilt, ex + eyeW * 0.8f, browY + tilt, paint)
@@ -287,7 +360,7 @@ internal object AvatarRenderer {
         }
 
         // Cheeks.
-        if (tone == AvatarTone.Happy || state == AvatarState.Speaking) {
+        if (toneHappy || state == AvatarState.Speaking) {
             paint.color = withAlpha(0xFFFB7185.toInt(), 90)
             for (side in intArrayOf(-1, 1)) {
                 canvas.drawOval(
@@ -319,18 +392,18 @@ internal object AvatarRenderer {
                 canvas.drawLine(cx - mouthW * 0.55f, mouthY, cx + mouthW * 0.55f, mouthY, paint)
                 paint.strokeCap = Paint.Cap.BUTT
             }
-            tone == AvatarTone.Concerned || state == AvatarState.Error -> {
+            toneConcerned || toneSleepy || state == AvatarState.Error -> {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = r * 0.055f
                 paint.strokeCap = Paint.Cap.ROUND
                 canvas.drawArc(RectF(cx - mouthW, mouthY - r * 0.02f, cx + mouthW, mouthY + r * 0.34f), 205f, 130f, false, paint)
                 paint.strokeCap = Paint.Cap.BUTT
             }
-            tone == AvatarTone.Curious -> {
+            toneCurious -> {
                 paint.style = Paint.Style.FILL
                 canvas.drawOval(RectF(cx - r * 0.085f, mouthY - r * 0.05f, cx + r * 0.085f, mouthY + r * 0.13f), paint)
             }
-            tone == AvatarTone.Happy || state == AvatarState.Listening -> {
+            toneHappy || state == AvatarState.Listening -> {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = r * 0.06f
                 paint.strokeCap = Paint.Cap.ROUND

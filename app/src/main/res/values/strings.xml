@@ -322,6 +322,8 @@
     <string name="avatar_style_fox">Fox</string>
     <string name="avatar_style_robot">Robot</string>
     <string name="avatar_style_stardust">Stardust</string>
+    <string name="avatar_style_bloom">Bloom</string>
+    <string name="avatar_style_galaxy">Galaxy</string>
     <string name="avatar_view_mode">Avatar view</string>
     <string name="avatar_view_voice">Voice only</string>
     <string name="avatar_view_above">Avatar above chat</string>

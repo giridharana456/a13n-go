@@ -38,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,20 +56,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 private val workspaceColors = lightColorScheme(
-    primary = Color(0xFF5B4BE0),
+    primary = Color(0xFF4F46D1),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7E2FF),
-    onPrimaryContainer = Color(0xFF2B1E78),
-    secondaryContainer = Color(0xFFDDD6FF),
-    onSecondaryContainer = Color(0xFF231863),
-    background = Color(0xFFF9F8FE),
+    primaryContainer = Color(0xFFEAE7FF),
+    onPrimaryContainer = Color(0xFF302585),
+    background = Color.White,
     onBackground = Color(0xFF1D1B27),
     surface = Color.White,
     onSurface = Color(0xFF1D1B27),
-    surfaceVariant = Color(0xFFF2EFFB),
-    onSurfaceVariant = Color(0xFF5B556C),
-    outline = Color(0xFF857E96),
-    outlineVariant = Color(0xFFE4DFF0),
+    surfaceVariant = Color(0xFFEFEDF6),
+    onSurfaceVariant = Color(0xFF575266),
+    outline = Color(0xFF81798F),
 )
 
 @Composable
@@ -82,25 +78,10 @@ internal fun WorkspaceChooser(onLocal: () -> Unit, onRemote: () -> Unit) {
     WorkspaceColumn {
         Spacer(Modifier.height(40.dp))
         Box(
-            Modifier
-                .size(112.dp)
-                .background(
-                    Brush.radialGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
-                            Color.Transparent,
-                        ),
-                    ),
-                ),
+            Modifier.size(88.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Box(
-                Modifier.size(80.dp).background(MaterialTheme.colorScheme.surface, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(painterResource(R.drawable.a13n_logo), contentDescription = null, Modifier.size(64.dp))
-            }
+            Image(painterResource(R.drawable.a13n_logo), contentDescription = null, Modifier.size(64.dp))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -290,16 +271,8 @@ internal fun WorkspaceStatus(
 
 @Composable
 private fun WorkspaceColumn(content: @Composable ColumnScope.() -> Unit) {
-    val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(scheme.primaryContainer.copy(alpha = 0.75f), scheme.background, scheme.background),
-                ),
-            )
-            .verticalScroll(rememberScrollState()),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(

@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -54,6 +55,7 @@ import kotlinx.coroutines.isActive
 internal enum class AvatarViewMode(@param:StringRes val label: Int) {
     VoiceOnly(R.string.avatar_view_voice),
     AboveChat(R.string.avatar_view_above),
+    Compact(R.string.avatar_view_compact),
     Fullscreen(R.string.avatar_view_fullscreen),
 }
 

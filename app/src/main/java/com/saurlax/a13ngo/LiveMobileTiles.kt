@@ -29,7 +29,7 @@ private fun openLiveMobile(context: Context, service: TileService? = null) {
     }
 }
 
-internal abstract class LiveTileService : TileService() {
+abstract class LiveTileService : TileService() {
     private val listener: () -> Unit = { update() }
 
     override fun onStartListening() {

@@ -325,6 +325,7 @@
     <string name="avatar_view_mode">Avatar view</string>
     <string name="avatar_view_voice">Voice only</string>
     <string name="avatar_view_above">Avatar above chat</string>
+    <string name="avatar_view_compact">Compact avatar</string>
     <string name="avatar_view_fullscreen">Full screen</string>
     <string name="avatar_choose">Avatar</string>
     <string name="avatar_persona">Persona</string>

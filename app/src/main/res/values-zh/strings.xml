@@ -324,6 +324,7 @@
     <string name="avatar_view_mode">头像显示方式</string>
     <string name="avatar_view_voice">仅语音</string>
     <string name="avatar_view_above">头像在对话上方</string>
+    <string name="avatar_view_compact">紧凑头像</string>
     <string name="avatar_view_fullscreen">全屏面对面</string>
     <string name="avatar_choose">头像</string>
     <string name="avatar_persona">人格预设</string>

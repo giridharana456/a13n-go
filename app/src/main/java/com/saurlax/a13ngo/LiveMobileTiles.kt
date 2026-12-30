@@ -1,5 +1,6 @@
 package com.saurlax.a13ngo
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import android.service.quicksettings.TileService
 internal const val ACTION_LIVE_MOBILE = "com.saurlax.a13ngo.action.LIVE_MOBILE"
 internal const val ACTION_INBOX = "com.saurlax.a13ngo.action.INBOX"
 
+@SuppressLint("StartActivityAndCollapseDeprecated")
 private fun openLiveMobile(context: Context, service: TileService? = null) {
     val launch = Intent(context, MainActivity::class.java)
         .setAction(ACTION_LIVE_MOBILE)

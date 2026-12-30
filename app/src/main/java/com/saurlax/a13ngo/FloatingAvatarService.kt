@@ -218,6 +218,8 @@ class FloatingAvatarService : Service() {
             AvatarPrefs.save(this, settings.copy(style = next, persona = matching ?: settings.persona))
             refresh()
         })
+        actionRow.addView(actionButton(R.string.avatar_action_tickle) { avatar.tickle() })
+        actionRow.addView(actionButton(R.string.avatar_action_dance) { avatar.dance() })
         actionRow.addView(actionButton(R.string.avatar_action_size) {
             val sizes = floatArrayOf(0.75f, 1f, 1.3f, 1.6f)
             val settings = AvatarPrefs.load(this)
@@ -678,6 +680,8 @@ private class FloatingAvatarView(context: Context) : View(context) {
     private var gazeTargetY = 0f
     private var petStart = 0L
     private var spinStart = 0L
+    private var tickleStart = 0L
+    private var danceStart = 0L
     private var lastShake = 0L
     private var gravityX = 0f
     private var gravityY = 0f
@@ -721,9 +725,12 @@ private class FloatingAvatarView(context: Context) : View(context) {
 
     private fun petActive(now: Long) = now - petStart in 0..1200L
     private fun spinActive(now: Long) = now - spinStart in 0..900L
+    private fun tickleActive(now: Long) = now - tickleStart in 0..1400L
+    private fun danceActive(now: Long) = now - danceStart in 0..2400L
     private fun gazeActive() = gazeX != gazeTargetX || gazeY != gazeTargetY
     private fun animating(now: Long = SystemClock.uptimeMillis()): Boolean =
-        !motion.reduceMotion && (state != AvatarState.Idle || motion.idleAnimation || petActive(now) || spinActive(now) || gazeActive())
+        !motion.reduceMotion && (state != AvatarState.Idle || motion.idleAnimation || petActive(now) || spinActive(now) ||
+            tickleActive(now) || danceActive(now) || gazeActive())
 
     fun update(style: AvatarStyle, state: AvatarState, tone: AvatarTone, motion: AvatarMotion) {
         this.style = style
@@ -751,6 +758,18 @@ private class FloatingAvatarView(context: Context) : View(context) {
     fun spin() {
         if (motion.reduceMotion) return
         spinStart = SystemClock.uptimeMillis()
+        kick()
+    }
+
+    fun tickle() {
+        if (motion.reduceMotion) return
+        tickleStart = SystemClock.uptimeMillis()
+        kick()
+    }
+
+    fun dance() {
+        if (motion.reduceMotion) return
+        danceStart = SystemClock.uptimeMillis()
         kick()
     }
 
@@ -785,9 +804,12 @@ private class FloatingAvatarView(context: Context) : View(context) {
         val now = SystemClock.uptimeMillis()
         val petAge = if (petStart > 0L) (now - petStart) / 1000f else -1f
         val spinAge = if (spinStart > 0L) (now - spinStart) / 1000f else -1f
+        val tickleAge = if (tickleStart > 0L) (now - tickleStart) / 1000f else -1f
+        val danceAge = if (danceStart > 0L) (now - danceStart) / 1000f else -1f
         AvatarRenderer.draw(
             canvas, width.toFloat(), height.toFloat(), style, state, tone, time, motion,
             gazeX = gazeX, gazeY = gazeY, petAge = petAge, spinAge = spinAge,
+            tickleAge = tickleAge, danceAge = danceAge,
         )
     }
 }

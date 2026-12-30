@@ -104,6 +104,7 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
     val avatarState = if (live || session.phase == MobilePhase.Closing) LiveAvatarState.state else AvatarState.Idle
     val avatarTone = LiveAvatarState.tone
     val wakeReply = stringResource(R.string.nix_wake_reply)
+    val noticePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val overlayPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (Settings.canDrawOverlays(context)) {
             val next = avatar.copy(floating = true)
@@ -145,6 +146,8 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
     LaunchedEffect(session.phase, avatar.floating) {
         if (avatar.floating && session.phase != MobilePhase.Idle) FloatingAvatarService.start(context)
         else FloatingAvatarService.stop(context)
+        if (session.phase == MobilePhase.Live) NixAgentService.start(context)
+        else if (session.phase == MobilePhase.Idle) NixAgentService.shut(context)
     }
 
     LaunchedEffect(api, refresh) {
@@ -292,6 +295,12 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
                             if (!idle) session.stop()
                             else {
                                 issue = null
+                                if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                                    context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                                    android.content.pm.PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    noticePermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                }
                                 session.start(selected.id, playback && voiceChat, language, voiceChat)
                             }
                         },

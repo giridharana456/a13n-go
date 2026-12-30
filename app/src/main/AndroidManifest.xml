@@ -49,6 +49,14 @@
                 android:resource="@xml/mobile_accessibility" />
         </service>
         <receiver android:name=".mobile.MobileControls" android:exported="false" />
+        <service
+            android:name=".NixAgentService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="agent_task_progress" />
+        </service>
         <service android:name=".mobile.VoiceService"
             android:foregroundServiceType="microphone|mediaProjection" android:exported="false" />
         <service

@@ -401,4 +401,11 @@
     <string name="widget_nix_idle">Tap to chat with Nix</string>
     <string name="widget_nix_live">Nix AI is live on your screen</string>
     <string name="widget_nix_description">Nix AI — your assistant on the home screen</string>
+    <string name="avatar_action_tickle">Tickle</string>
+    <string name="avatar_action_dance">Dance</string>
+    <string name="nix_notice_channel">Nix AI task progress</string>
+    <string name="nix_notice_ready">Ready — tap to talk to Nix</string>
+    <string name="nix_notice_thinking">Thinking…</string>
+    <string name="nix_notice_working">Working on your phone: %1$s</string>
+    <string name="nix_notice_working_generic">Working on your phone…</string>
 </resources>

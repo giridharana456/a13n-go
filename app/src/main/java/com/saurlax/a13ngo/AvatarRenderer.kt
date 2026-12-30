@@ -45,6 +45,8 @@ internal object AvatarRenderer {
         gazeY: Float = 0f,
         petAge: Float = -1f,
         spinAge: Float = -1f,
+        tickleAge: Float = -1f,
+        danceAge: Float = -1f,
     ) {
         if (width <= 1f || height <= 1f) return
         val s = min(width, height)
@@ -62,12 +64,19 @@ internal object AvatarRenderer {
         val wobble = if (petK > 0f) sin(petAge * 24f) * petK * (0.4f + 0.6f * intensity) else 0f
         val spinP = if (!reduced && spinAge in 0f..0.9f) spinAge / 0.9f else -1f
         val spinAngle = if (spinP >= 0f) 720f * (1f - (1f - spinP) * (1f - spinP)) else 0f
-        val transformed = wobble != 0f || spinAngle != 0f
+        val tickleK = if (!reduced && tickleAge in 0f..1.4f) 1f - tickleAge / 1.4f else 0f
+        val tickleRoll = if (tickleK > 0f) sin(tickleAge * 34f) * tickleK * (0.4f + 0.6f * intensity) else 0f
+        val danceK = if (!reduced && danceAge in 0f..2.4f) 1f - danceAge / 2.4f else 0f
+        val sway = if (danceK > 0f) sin(danceAge * 9f) * (0.3f + 0.7f * danceK) * intensity else 0f
+        val transformed = wobble != 0f || spinAngle != 0f || tickleRoll != 0f || sway != 0f
         if (transformed) {
             canvas.save()
             canvas.translate(cx, cy)
             if (spinAngle != 0f) canvas.rotate(spinAngle)
-            canvas.scale(1f + 0.16f * wobble, 1f - 0.16f * wobble)
+            if (sway != 0f) canvas.rotate(sway * 10f)
+            if (sway != 0f) canvas.translate(sin(danceAge * 4.5f) * s * 0.03f * intensity, 0f)
+            val squash = 0.16f * wobble + 0.10f * tickleRoll
+            canvas.scale(1f + squash, 1f - squash)
             canvas.translate(-cx, -cy)
         }
         val accent = if (state == AvatarState.Error) 0xFFEF4444.toInt() else style.accent
@@ -468,6 +477,43 @@ internal object AvatarRenderer {
             for (i in 0..5) {
                 val a = spinP * 5f + i * (PI.toFloat() / 3f)
                 drawSparkle(canvas, cx + cos(a) * r * 1.15f, headY + sin(a) * r * 1.15f, s * 0.035f, a, paint)
+            }
+        }
+        if (tickleK > 0f) {
+            // Giggles: bright bubbles popping up around the head.
+            paint.style = Paint.Style.FILL
+            val progress = tickleAge / 1.4f
+            for (i in 0..4) {
+                val bx = cx + ((i - 2) * r * 0.55f) + sin(tickleAge * 9f + i) * r * 0.08f
+                val by = headY - r * (0.75f + ((progress * 1.2f + i * 0.17f) % 1f) * 0.75f)
+                val radius = r * 0.09f * (0.6f + 0.4f * ((i + 1) % 2))
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = r * 0.03f
+                paint.color = withAlpha(0xFF7DD3FC.toInt(), ((tickleK) * 220f).toInt())
+                canvas.drawCircle(bx, by, radius, paint)
+                paint.style = Paint.Style.FILL
+                canvas.drawCircle(bx + radius * 0.35f, by - radius * 0.35f, radius * 0.22f, paint)
+            }
+            paint.style = Paint.Style.FILL
+        }
+        if (danceK > 0f) {
+            // Dancing: little music notes drifting up on both sides.
+            val progress = danceAge / 2.4f
+            val noteColor = withAlpha(0xFFA78BFA.toInt(), (danceK * 240f).toInt())
+            for (i in 0..3) {
+                val side = if (i % 2 == 0) -1f else 1f
+                val nx = cx + side * r * (1.05f + 0.12f * ((i / 2) % 2)) + sin(danceAge * 5f + i) * r * 0.06f
+                val ny = headY - r * 0.3f - ((progress * 1.4f + i * 0.21f) % 1f) * r * 1.15f
+                val head = r * 0.085f
+                paint.color = noteColor
+                canvas.drawOval(RectF(nx - head, ny - head * 0.75f, nx + head, ny + head * 0.75f), paint)
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = r * 0.035f
+                paint.strokeCap = Paint.Cap.ROUND
+                canvas.drawLine(nx + head * 0.9f, ny, nx + head * 0.9f, ny - head * 2.6f, paint)
+                canvas.drawLine(nx + head * 0.9f, ny - head * 2.6f, nx + head * 2.1f, ny - head * 1.9f, paint)
+                paint.style = Paint.Style.FILL
+                paint.strokeCap = Paint.Cap.BUTT
             }
         }
         if (transformed) canvas.restore()

@@ -400,4 +400,11 @@
     <string name="widget_nix_idle">点一下和 Nix 聊天</string>
     <string name="widget_nix_live">Nix AI 正在屏幕上运行</string>
     <string name="widget_nix_description">Nix AI——放在主屏幕上的助手</string>
+    <string name="avatar_action_tickle">挠痒</string>
+    <string name="avatar_action_dance">跳舞</string>
+    <string name="nix_notice_channel">Nix AI 任务进度</string>
+    <string name="nix_notice_ready">就绪——点一下和 Nix 聊天</string>
+    <string name="nix_notice_thinking">思考中…</string>
+    <string name="nix_notice_working">正在操作手机：%1$s</string>
+    <string name="nix_notice_working_generic">正在操作手机…</string>
 </resources>

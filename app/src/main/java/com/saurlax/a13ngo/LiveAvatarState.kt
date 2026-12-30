@@ -155,7 +155,7 @@ internal object LiveAvatarState {
         this.muted = muted
         this.recording = recording
         if (reply.isNotBlank()) {
-            setReply(reply)
+            updateReply(reply)
             when (work) {
                 VoiceSession.Work.THINKING -> {
                     main.removeCallbacks(speakOff)
@@ -185,7 +185,7 @@ internal object LiveAvatarState {
         if (text.isBlank()) return
         errorText = null
         problem = false
-        setReply(text)
+        updateReply(text)
         speaking = true
         main.removeCallbacks(speakOff)
         main.postDelayed(speakOff, speakDuration(text))
@@ -226,7 +226,7 @@ internal object LiveAvatarState {
         refresh()
     }
 
-    private fun setReply(text: String) {
+    private fun updateReply(text: String) {
         if (reply == text) return
         reply = text.take(6000)
         tone = avatarToneOf(text)

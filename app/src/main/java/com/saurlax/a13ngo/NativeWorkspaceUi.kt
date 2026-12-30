@@ -49,6 +49,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -185,6 +186,8 @@ private fun WorkspaceSettings(
     addRealtime: (() -> Unit)?,
     leave: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var avatarSettings by remember(context) { mutableStateOf(AvatarPrefs.load(context)) }
     var version by remember(api) { mutableStateOf<String?>(null) }
     var versionIssue by remember(api) { mutableStateOf<ChatIssue?>(null) }
     var refreshVersion by remember(api) { mutableIntStateOf(0) }
@@ -230,6 +233,13 @@ private fun WorkspaceSettings(
                         }
                     }
                 }
+            }
+            SettingsHeading(R.string.live_avatar)
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
+                AvatarSettingsPanel(avatarSettings, onChange = { next ->
+                    avatarSettings = next
+                    AvatarPrefs.save(context, next)
+                })
             }
             SettingsHeading(R.string.workspace_advanced)
             SettingsLink(R.string.chat_open_web, openWeb)

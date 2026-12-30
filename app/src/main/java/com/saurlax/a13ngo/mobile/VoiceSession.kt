@@ -7,12 +7,14 @@ import android.net.LocalSocket
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import java.io.*
 import java.util.UUID
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import com.saurlax.a13ngo.LiveAvatarState
 import org.json.JSONObject
 
 internal class VoiceSession(
@@ -36,6 +38,11 @@ internal class VoiceSession(
     var update: (() -> Unit)? = null
     var onStop: (() -> Unit)? = null
     @Volatile private var player: AudioTrack? = null
+    // Peak level of the last written speech chunk, for the avatar lip sync.
+    @Volatile var level = 0f
+        private set
+    @Volatile private var heardAt = 0L
+    val speaking: Boolean get() = SystemClock.elapsedRealtime() - heardAt < 350L
     private val playback = LinkedBlockingQueue<ByteArray>()
     private val pendingBytes = AtomicInteger()
     var recording = false
@@ -59,13 +66,26 @@ internal class VoiceSession(
             work = next
             toolFailed = warning
             update?.invoke()
+            publish()
         }
+    }
+
+    private fun publish() {
+        LiveAvatarState.onVoice(
+            work = work,
+            failed = toolFailed,
+            reply = reply,
+            paused = paused,
+            muted = muted,
+            recording = recording,
+        )
     }
 
     private fun setInput(state: Mic) {
         if (closed || mic == state) return
         mic = state
         update?.invoke()
+        publish()
     }
 
     private fun toggle() {
@@ -78,6 +98,7 @@ internal class VoiceSession(
         reply = ""
         beforePause = mic
         setInput(Mic.PAUSED)
+        publish()
     }
 
     fun resumeInput() = setInput(beforePause)
@@ -181,6 +202,16 @@ internal class VoiceSession(
                 if (!muted) {
                     val written = track.write(pcm, 0, pcm.size)
                     if (written != pcm.size) throw IOException("Live playback wrote $written of ${pcm.size} bytes")
+                    var peak = 0
+                    var index = 0
+                    while (index + 1 < pcm.size) {
+                        val sample = ((pcm[index + 1].toInt() shl 8) or (pcm[index].toInt() and 0xFF)).toShort().toInt()
+                        val value = if (sample < 0) -sample else sample
+                        if (value > peak) peak = value
+                        index += 2
+                    }
+                    level = peak / 32768f
+                    heardAt = SystemClock.elapsedRealtime()
                 }
                 pendingBytes.addAndGet(-pcm.size)
             }
@@ -201,6 +232,7 @@ internal class VoiceSession(
     @SuppressLint("MissingPermission") // VoiceController checks RECORD_AUDIO before starting the service.
     private fun start() {
         recording = true
+        publish()
         worker("Live microphone") {
             val recorder = AudioRecord.Builder().setAudioSource(MediaRecorder.AudioSource.VOICE_COMMUNICATION)
                 .setAudioFormat(format(inputRate, AudioFormat.CHANNEL_IN_MONO))

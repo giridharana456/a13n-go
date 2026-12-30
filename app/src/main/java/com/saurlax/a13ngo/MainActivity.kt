@@ -61,6 +61,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var screen: Screen by mutableStateOf(Screen.Home)
+    private var pendingSection by mutableStateOf<WorkspaceSection?>(null)
     private var runtime: LocalRuntime? = null
     private val plan by lazy { runtimePlan() }
     private var browser: WebView? = null
@@ -83,11 +84,21 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         shares.receive(this, intent)
+        sectionFromIntent(intent)?.let { pendingSection = it }
+    }
+
+    private fun sectionFromIntent(intent: Intent?): WorkspaceSection? = when (intent?.action) {
+        ACTION_LIVE_MOBILE -> WorkspaceSection.Mobile
+        ACTION_INBOX -> WorkspaceSection.Inbox
+        else -> null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) shares.receive(this, intent)
+        if (savedInstanceState == null) {
+            shares.receive(this, intent)
+            pendingSection = sectionFromIntent(intent)
+        }
         val preferences = getPreferences(MODE_PRIVATE)
         appearance = NativeAppearance.entries.firstOrNull { it.name == preferences.getString("native_appearance", null) }
             ?: NativeAppearance.System
@@ -120,6 +131,26 @@ class MainActivity : ComponentActivity() {
                     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
                 }
                 BackHandler(enabled = screen != Screen.Home, onBack = ::backFromCurrentScreen)
+                LaunchedEffect(screen, pendingSection) {
+                    val target = pendingSection ?: return@LaunchedEffect
+                    when (val current = screen) {
+                        is Screen.Workspace -> if (current.local) {
+                            webAddress = null
+                            nativeChat.section = target
+                            pendingSection = null
+                        } else {
+                            screen = Screen.Home
+                            startLocal()
+                        }
+                        Screen.Home -> startLocal()
+                        Screen.Remote -> {
+                            screen = Screen.Home
+                            startLocal()
+                        }
+                        is Screen.Starting, is Screen.Downloads -> Unit
+                        is Screen.StartupFailed -> pendingSection = null
+                    }
+                }
                 val current = screen
                 Column(
                     Modifier.fillMaxSize().background(
@@ -302,6 +333,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun goBack() {
+        pendingSection = null
         val current = screen
         when {
             current is Screen.Workspace && current.local -> confirmStop = true

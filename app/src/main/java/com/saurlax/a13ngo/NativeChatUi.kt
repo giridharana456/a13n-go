@@ -1,6 +1,9 @@
 package com.saurlax.a13ngo
 
 import android.content.Context
+import android.content.Intent
+import android.speech.tts.TextToSpeech
+import android.widget.Toast
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,6 +54,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -70,6 +75,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -81,9 +87,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val chatLight = lightColorScheme(
     primary = Color(0xFF5143B1),
@@ -179,6 +187,45 @@ internal fun NativeChat(
     val section = state.section
     val settingsScroll = rememberScrollState()
     BackHandler(enabled = section != null) { state.section = null }
+    val chatContext = LocalContext.current
+    var chatSettings by remember(chatContext) { mutableStateOf(AvatarPrefs.load(chatContext)) }
+    LaunchedEffect(section, state.navigationRevision) { chatSettings = AvatarPrefs.load(chatContext) }
+    var ttsReady by remember { mutableStateOf(false) }
+    val speech = remember(chatContext) { TextToSpeech(chatContext) { ttsReady = true } }
+    DisposableEffect(speech) {
+        onDispose {
+            speech.stop()
+            speech.shutdown()
+        }
+    }
+    LaunchedEffect(ttsReady) {
+        if (ttsReady) speech.setLanguage(Locale.getDefault())
+    }
+    var wasRunning by remember(chatContext) { mutableStateOf(false) }
+    val lastAssistant = state.messages.lastOrNull { it.role == ChatRole.Assistant && it.content is ChatContent.Text }
+    LaunchedEffect(state.running, lastAssistant?.key, chatSettings.speakReplies, ttsReady) {
+        if (state.running) {
+            wasRunning = true
+            return@LaunchedEffect
+        }
+        if (!wasRunning) return@LaunchedEffect
+        wasRunning = false
+        if (!chatSettings.speakReplies || !ttsReady) return@LaunchedEffect
+        val message = lastAssistant ?: return@LaunchedEffect
+        val text = (message.content as? ChatContent.Text)?.text ?: return@LaunchedEffect
+        speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, message.key)
+    }
+    val exportMarkdown: () -> Unit = {
+        val content = chatMarkdown(state.messages)
+        if (content.isBlank()) {
+            Toast.makeText(chatContext, R.string.chat_export_empty, Toast.LENGTH_SHORT).show()
+        } else {
+            val send = Intent(Intent.ACTION_SEND).setType("text/markdown")
+                .putExtra(Intent.EXTRA_SUBJECT, state.details?.thread?.title ?: chatContext.getString(R.string.app_name))
+                .putExtra(Intent.EXTRA_TEXT, content)
+            chatContext.startActivity(Intent.createChooser(send, null))
+        }
+    }
 
     MaterialTheme(colorScheme = if (dark) chatDark else chatLight) {
         var pages by remember(api, state.navigationRevision) { mutableStateOf(emptyList<ToolPage>()) }
@@ -285,8 +332,13 @@ internal fun NativeChat(
                         thread = thread,
                         openPage = { pages = listOf(it) },
                         openWeb = openThreadInWeb,
+                        export = exportMarkdown,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val baseDensity = LocalDensity.current
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * chatSettings.chatScale),
+                    ) {
                     Column(
                         Modifier.weight(1f).widthIn(max = 680.dp).fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -352,6 +404,7 @@ internal fun NativeChat(
                             )
                         }
                     }
+                    }
                 }
             }
         }
@@ -384,6 +437,7 @@ private fun ChatHeader(
     thread: ChatThread?,
     openPage: (ToolPage) -> Unit,
     openWeb: () -> Unit,
+    export: (() -> Unit)?,
 ) {
     val switchToWeb by rememberUpdatedState(openWeb)
     Row(
@@ -420,6 +474,10 @@ private fun ChatHeader(
                         openPage(ToolPage(tool, if (tool == WorkspaceTool.NewChat) null else thread))
                     })
                 }
+                if (export != null) DropdownMenuItem(text = { Text(stringResource(R.string.chat_export_markdown)) }, onClick = {
+                    expanded = false
+                    export()
+                })
                 DropdownMenuItem(text = { Text(stringResource(R.string.chat_open_web)) }, onClick = {
                     expanded = false
                     openWeb()
@@ -901,3 +959,28 @@ private fun ChatGlyph(icon: ChatIcon, color: Color, glyphSize: Dp = 22.dp) {
         }
     }
 }
+
+private fun chatMarkdown(messages: List<ChatMessage>): String = pairToolResults(messages).joinToString("\n\n") { message ->
+    val heading = when (message.role) {
+        ChatRole.User -> "**You**"
+        ChatRole.Assistant -> "**Assistant**"
+        ChatRole.Failure -> "**Error**"
+    }
+    val body = when (val content = message.content) {
+        is ChatContent.Text -> content.text
+        is ChatContent.Thinking -> "_Thinking:_ ${content.text}"
+        is ChatContent.Attachment -> "_Attachment: ${content.attachment.name}_"
+        is ChatContent.Media -> content.link ?: content.label ?: "_Media_"
+        is ChatContent.Tool -> {
+            val call = content.call
+            val result = content.result
+            when {
+                call != null && result != null -> "**Tool:** `${call.name ?: "tool"}`\n\n${result.output.orEmpty().trim()}"
+                call != null -> "**Tool:** `${call.name ?: "tool"}`${call.summary?.let { " \u2014 $it" }.orEmpty()}"
+                result != null -> "**Tool result:** `${result.name ?: "tool"}`\n\n${result.output.orEmpty().trim()}"
+                else -> ""
+            }
+        }
+    }
+    "$heading\n\n${body.trim()}"
+}.trim()

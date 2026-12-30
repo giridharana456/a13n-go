@@ -1,0 +1,24 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="live_mobile"
+        android:enabled="true"
+        android:icon="@drawable/live_mobile_logo"
+        android:shortcutShortLabel="@string/live_start"
+        android:shortcutLongLabel="@string/live_start">
+        <intent
+            android:action="com.saurlax.a13ngo.action.LIVE_MOBILE"
+            android:targetPackage="com.saurlax.a13ngo"
+            android:targetClass="com.saurlax.a13ngo.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="inbox"
+        android:enabled="true"
+        android:icon="@drawable/ic_live_notice"
+        android:shortcutShortLabel="@string/nav_inbox"
+        android:shortcutLongLabel="@string/shortcut_inbox">
+        <intent
+            android:action="com.saurlax.a13ngo.action.INBOX"
+            android:targetPackage="com.saurlax.a13ngo"
+            android:targetClass="com.saurlax.a13ngo.MainActivity" />
+    </shortcut>
+</shortcuts>

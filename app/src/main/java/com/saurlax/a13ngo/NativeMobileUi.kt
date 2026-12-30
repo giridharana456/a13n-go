@@ -1,6 +1,7 @@
 package com.saurlax.a13ngo
 
 import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,7 +9,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,11 +47,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -120,7 +125,7 @@ internal fun NativeMobilePage(api: ChatApi, openModels: () -> Unit) {
                         state = if (session.phase == MobilePhase.Live || session.phase == MobilePhase.Closing) avatarState else AvatarState.Idle,
                         tone = avatarTone,
                         motion = avatar.motion,
-                        modifier = Modifier.size(if (compact) 120.dp else 240.dp),
+                        modifier = Modifier.size((if (compact) 120.dp else 240.dp) * avatar.avatarSize),
                     )
                     AvatarStatusChip(
                         state = if (session.phase == MobilePhase.Live || session.phase == MobilePhase.Closing) avatarState else AvatarState.Idle,
@@ -246,9 +251,13 @@ private fun LiveChatBubbles(bubbles: List<LiveChatBubble>, error: String?) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LiveBubbleRow(fromUser: Boolean, text: String, error: Boolean = false) {
     val visibleState = remember { MutableTransitionState(false).apply { targetState = true } }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val copied = stringResource(R.string.chat_copied)
     AnimatedVisibility(
         visibleState = visibleState,
         enter = fadeIn() + slideInVertically { it / 3 } + scaleIn(initialScale = 0.88f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (fromUser) 1f else 0f, 1f)),
@@ -266,7 +275,12 @@ private fun LiveBubbleRow(fromUser: Boolean, text: String, error: Boolean = fals
                     error -> colors.errorContainer
                     else -> colors.surface
                 },
-                modifier = Modifier.widthIn(max = 290.dp),
+                modifier = Modifier
+                    .widthIn(max = 290.dp)
+                    .combinedClickable(onClick = {}, onLongClick = {
+                        clipboard.setText(AnnotatedString(text))
+                        Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                    }),
             ) {
                 Text(
                     text,

@@ -29,6 +29,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,6 +81,8 @@ internal data class AvatarSettings(
     val floating: Boolean = false,
     val chatScale: Float = 1f,
     val speakReplies: Boolean = false,
+    val avatarSize: Float = 1f,
+    val quiet: Boolean = false,
 ) {
     val motion get() = AvatarMotion(intensity, idleAnimation, reduceMotion)
 }
@@ -95,6 +98,9 @@ internal object AvatarPrefs {
     private const val FLOATING = "avatar_floating"
     private const val CHAT_SCALE = "chat_text_scale"
     private const val SPEAK = "chat_speak_replies"
+    private const val SIZE = "avatar_size"
+    private const val QUIET = "avatar_quiet"
+    private const val HIDDEN_UNTIL = "avatar_hidden_until"
 
     fun load(context: Context): AvatarSettings {
         val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -113,6 +119,8 @@ internal object AvatarPrefs {
             floating = prefs.getBoolean(FLOATING, false),
             chatScale = prefs.getFloat(CHAT_SCALE, 1f).coerceIn(0.75f, 1.5f),
             speakReplies = prefs.getBoolean(SPEAK, false),
+            avatarSize = prefs.getFloat(SIZE, 1f).coerceIn(0.7f, 1.6f),
+            quiet = prefs.getBoolean(QUIET, false),
         )
     }
 
@@ -127,7 +135,21 @@ internal object AvatarPrefs {
             .putBoolean(FLOATING, settings.floating)
             .putFloat(CHAT_SCALE, settings.chatScale)
             .putBoolean(SPEAK, settings.speakReplies)
+            .putFloat(SIZE, settings.avatarSize)
+            .putBoolean(QUIET, settings.quiet)
             .apply()
+    }
+
+    fun hiddenUntil(context: Context): Long =
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getLong(HIDDEN_UNTIL, 0L)
+
+    fun hideFor(context: Context, millis: Long) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+            .putLong(HIDDEN_UNTIL, System.currentTimeMillis() + millis).apply()
+    }
+
+    fun showNow(context: Context) {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().remove(HIDDEN_UNTIL).apply()
     }
 }
 
@@ -296,6 +318,49 @@ internal fun AvatarSettingsPanel(
         }
         Text(
             stringResource(R.string.avatar_floating_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        var hiddenUntil by remember { mutableLongStateOf(AvatarPrefs.hiddenUntil(context)) }
+        if (settings.floating) {
+            if (hiddenUntil > System.currentTimeMillis()) {
+                Text(
+                    stringResource(
+                        R.string.avatar_hidden_left,
+                        ((hiddenUntil - System.currentTimeMillis()) / 60000L).toInt().coerceAtLeast(0),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = {
+                    AvatarPrefs.showNow(context)
+                    FloatingAvatarService.showNow(context)
+                    hiddenUntil = 0L
+                }) { Text(stringResource(R.string.avatar_show_now)) }
+            } else {
+                TextButton(onClick = {
+                    val until = System.currentTimeMillis() + FloatingAvatarService.SNOOZE_MS
+                    AvatarPrefs.hideFor(context, FloatingAvatarService.SNOOZE_MS)
+                    FloatingAvatarService.snooze(context)
+                    hiddenUntil = until
+                }) { Text(stringResource(R.string.avatar_hide_hour)) }
+            }
+        }
+
+        Text(
+            stringResource(R.string.avatar_size) + " " + "${(settings.avatarSize * 100).toInt()}%",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Slider(
+            value = settings.avatarSize,
+            onValueChange = { onChange(settings.copy(avatarSize = it)) },
+            valueRange = 0.7f..1.6f,
+        )
+        ToggleRow(stringResource(R.string.avatar_quiet), settings.quiet) {
+            onChange(settings.copy(quiet = it))
+        }
+        Text(
+            stringResource(R.string.avatar_quiet_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

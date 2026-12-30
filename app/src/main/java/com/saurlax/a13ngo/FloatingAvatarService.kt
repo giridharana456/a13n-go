@@ -8,10 +8,10 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.content.pm.ServiceInfo
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
@@ -22,6 +22,7 @@ import android.provider.Settings
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -30,23 +31,40 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.abs
 
-/** Floating, movable avatar bubble with a live speech bubble and text input. */
+/** Floating, movable avatar bubble with a live speech bubble, text input and a hold-to-open action row. */
 class FloatingAvatarService : Service() {
     companion object {
+        const val SNOOZE_MS = 60 * 60 * 1000L
+        private const val ACTION_SHOW = "com.saurlax.a13ngo.action.FLOATING_SHOW"
+        private const val ACTION_SNOOZE = "com.saurlax.a13ngo.action.FLOATING_SNOOZE"
+
         fun start(context: Context) {
-            try {
-                context.startForegroundService(Intent(context, FloatingAvatarService::class.java))
-            } catch (_: RuntimeException) {
-                // The activity is no longer in the foreground.
-            }
+            launch(context, null)
         }
 
         fun stop(context: Context) {
             context.stopService(Intent(context, FloatingAvatarService::class.java))
+        }
+
+        fun snooze(context: Context) {
+            launch(context, ACTION_SNOOZE)
+        }
+
+        fun showNow(context: Context) {
+            launch(context, ACTION_SHOW)
+        }
+
+        private fun launch(context: Context, action: String?) {
+            try {
+                context.startForegroundService(Intent(context, FloatingAvatarService::class.java).setAction(action))
+            } catch (_: RuntimeException) {
+                // The activity is no longer in the foreground.
+            }
         }
     }
 
@@ -56,16 +74,39 @@ class FloatingAvatarService : Service() {
     private lateinit var avatar: FloatingAvatarView
     private lateinit var bubble: TextView
     private lateinit var panel: LinearLayout
+    private lateinit var actions: HorizontalScrollView
     private lateinit var input: EditText
     private lateinit var pauseButton: Button
+    private lateinit var pauseAction: Button
     private var expanded = false
+    private var hidden = false
+    private var bubbleText = ""
+    private var bubbleDismissed: String? = null
     private var downRawX = 0f
     private var downRawY = 0f
+    private var bubbleDownX = 0f
+    private var bubbleDownY = 0f
     private var startX = 0
     private var startY = 0
     private var moved = false
+    private var bubbleMoved = false
+    private var longPressed = false
+    private var lastTap = 0L
     private val handler = Handler(Looper.getMainLooper())
     private val listener: () -> Unit = { handler.post { refresh() } }
+    private val longPress = Runnable {
+        if (!::root.isInitialized) return@Runnable
+        lastTap = 0L
+        longPressed = true
+        if (expanded) setExpanded(false)
+        actions.visibility = View.VISIBLE
+        avatar.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        root.post { clampPosition() }
+    }
+    private val singleTap = Runnable {
+        if (actions.visibility == View.VISIBLE) actions.visibility = View.GONE else setExpanded(!expanded)
+    }
+    private val showTask = Runnable { restoreAfterSnooze() }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
@@ -73,6 +114,27 @@ class FloatingAvatarService : Service() {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = radiusDp * resources.displayMetrics.density
         setColor(color)
+    }
+
+    private fun round(color: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(color)
+    }
+
+    private fun actionButton(label: Int, onClick: () -> Unit): Button = Button(this).apply {
+        text = getString(label)
+        textSize = 9f
+        maxLines = 2
+        isAllCaps = false
+        minWidth = 0
+        minimumWidth = 0
+        minHeight = 0
+        minimumHeight = 0
+        setPadding(0, 0, 0, 0)
+        setTextColor(Color.WHITE)
+        background = round(0xE62D2940.toInt())
+        layoutParams = LinearLayout.LayoutParams(dp(50), dp(50)).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }
+        setOnClickListener { onClick() }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -117,6 +179,41 @@ class FloatingAvatarService : Service() {
             background = rounded(0xE61E1B2E.toInt(), 16f)
             visibility = View.GONE
         }
+        actions = HorizontalScrollView(this).apply {
+            visibility = View.GONE
+            isHorizontalScrollBarEnabled = false
+        }
+        val actionRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        actionRow.addView(actionButton(R.string.avatar_action_chat) {
+            actions.visibility = View.GONE
+            setExpanded(true)
+        })
+        pauseAction = actionButton(R.string.mobile_pause) { LiveAvatarState.requestTogglePause() }
+        actionRow.addView(pauseAction)
+        actionRow.addView(actionButton(R.string.avatar_action_look) {
+            val settings = AvatarPrefs.load(this)
+            val next = AvatarStyle.entries[(settings.style.ordinal + 1) % AvatarStyle.entries.size]
+            val matching = AvatarPersona.entries.firstOrNull { it.style == next }
+            AvatarPrefs.save(this, settings.copy(style = next, persona = matching ?: settings.persona))
+            refresh()
+        })
+        actionRow.addView(actionButton(R.string.avatar_action_size) {
+            val sizes = floatArrayOf(0.75f, 1f, 1.3f, 1.6f)
+            val settings = AvatarPrefs.load(this)
+            val next = sizes.firstOrNull { it > settings.avatarSize + 0.01f } ?: sizes[0]
+            AvatarPrefs.save(this, settings.copy(avatarSize = next))
+            refresh()
+            root.post { clampPosition() }
+        })
+        actionRow.addView(actionButton(R.string.avatar_action_hide_hour) { snooze() })
+        actionRow.addView(actionButton(R.string.voice_end) {
+            actions.visibility = View.GONE
+            LiveAvatarState.requestStop()
+        })
+        actions.addView(actionRow)
         avatar = FloatingAvatarView(this).apply { layoutParams = LinearLayout.LayoutParams(dp(84), dp(84)) }
         panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -168,7 +265,7 @@ class FloatingAvatarService : Service() {
         val hideButton = Button(this).apply {
             text = getString(R.string.avatar_hide)
             textSize = 12f
-            setOnClickListener { stopSelf() }
+            setOnClickListener { snooze() }
         }
         val endButton = Button(this).apply {
             text = getString(R.string.live_end)
@@ -184,8 +281,36 @@ class FloatingAvatarService : Service() {
             gravity = Gravity.END
             bottomMargin = dp(4)
         })
+        root.addView(actions, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.END
+            bottomMargin = dp(4)
+        })
         root.addView(avatar)
         root.addView(panel)
+
+        bubble.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    bubbleDownX = event.rawX
+                    bubbleDownY = event.rawY
+                    bubbleMoved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (bubbleDownY - event.rawY > dp(24)) {
+                        dismissBubble()
+                    } else if (abs(event.rawX - bubbleDownX) > dp(8)) {
+                        bubbleMoved = true
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (!bubbleMoved && event.actionMasked == MotionEvent.ACTION_UP) openLive()
+                    true
+                }
+                else -> true
+            }
+        }
 
         params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -206,12 +331,19 @@ class FloatingAvatarService : Service() {
                     startX = params.x
                     startY = params.y
                     moved = false
+                    longPressed = false
+                    handler.removeCallbacks(singleTap)
+                    handler.removeCallbacks(longPress)
+                    handler.postDelayed(longPress, 450)
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downRawX
                     val dy = event.rawY - downRawY
-                    if (!moved && (abs(dx) > slop || abs(dy) > slop)) moved = true
+                    if (!moved && (abs(dx) > slop || abs(dy) > slop)) {
+                        moved = true
+                        handler.removeCallbacks(longPress)
+                    }
                     if (moved) {
                         val metrics = resources.displayMetrics
                         params.x = (startX + dx.toInt()).coerceIn(0, (metrics.widthPixels - root.width).coerceAtLeast(0))
@@ -221,7 +353,19 @@ class FloatingAvatarService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (!moved && event.actionMasked == MotionEvent.ACTION_UP) setExpanded(!expanded)
+                    handler.removeCallbacks(longPress)
+                    if (!moved && !longPressed && event.actionMasked == MotionEvent.ACTION_UP) {
+                        val now = SystemClock.uptimeMillis()
+                        if (now - lastTap < ViewConfiguration.getDoubleTapTimeout()) {
+                            handler.removeCallbacks(singleTap)
+                            lastTap = 0L
+                            openLive()
+                        } else {
+                            lastTap = now
+                            handler.postDelayed(singleTap, ViewConfiguration.getDoubleTapTimeout().toLong())
+                        }
+                    }
+                    longPressed = false
                     true
                 }
                 else -> true
@@ -240,6 +384,12 @@ class FloatingAvatarService : Service() {
             params.y = (metrics.heightPixels * 0.28f).toInt()
             windowManager.updateViewLayout(root, params)
         }
+        val remaining = AvatarPrefs.hiddenUntil(this) - System.currentTimeMillis()
+        if (remaining > 0) {
+            hidden = true
+            root.visibility = View.INVISIBLE
+            handler.postDelayed(showTask, remaining)
+        }
         refresh()
     }
 
@@ -248,8 +398,57 @@ class FloatingAvatarService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        when (intent?.action) {
+            ACTION_SHOW -> {
+                AvatarPrefs.showNow(this)
+                handler.removeCallbacks(showTask)
+                hidden = false
+                root.visibility = View.VISIBLE
+            }
+            ACTION_SNOOZE -> snooze()
+        }
         refresh()
         return START_NOT_STICKY
+    }
+
+    private fun restoreAfterSnooze() {
+        if (!LiveAvatarState.active) {
+            stopSelf()
+            return
+        }
+        if (AvatarPrefs.hiddenUntil(this) > System.currentTimeMillis()) return
+        hidden = false
+        root.visibility = View.VISIBLE
+        refresh()
+    }
+
+    private fun snooze() {
+        actions.visibility = View.GONE
+        setExpanded(false)
+        actions.visibility = View.GONE
+        AvatarPrefs.hideFor(this, SNOOZE_MS)
+        hidden = true
+        root.visibility = View.INVISIBLE
+        handler.removeCallbacks(showTask)
+        handler.postDelayed(showTask, SNOOZE_MS)
+    }
+
+    private fun dismissBubble() {
+        bubbleDismissed = bubbleText
+        bubble.animate().cancel()
+        bubble.visibility = View.GONE
+    }
+
+    private fun openLive() {
+        actions.visibility = View.GONE
+        val launch = Intent(this, MainActivity::class.java)
+            .setAction(ACTION_LIVE_MOBILE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        try {
+            startActivity(launch)
+        } catch (_: RuntimeException) {
+            // The activity could not be opened from this context.
+        }
     }
 
     private fun clampPosition() {
@@ -266,6 +465,7 @@ class FloatingAvatarService : Service() {
         val imm = getSystemService(InputMethodManager::class.java)
         panel.visibility = if (value) View.VISIBLE else View.GONE
         if (value) {
+            actions.visibility = View.GONE
             params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
             windowManager.updateViewLayout(root, params)
             input.requestFocus()
@@ -299,16 +499,40 @@ class FloatingAvatarService : Service() {
         val settings = AvatarPrefs.load(this)
         val state = LiveAvatarState.state
         avatar.update(settings.style, state, LiveAvatarState.tone, settings.motion)
+        val box = dp((84 * settings.avatarSize).toInt())
+        if (avatar.layoutParams.width != box) {
+            avatar.layoutParams = LinearLayout.LayoutParams(box, box)
+        }
         val text = when {
             LiveAvatarState.errorText != null -> LiveAvatarState.errorText.orEmpty()
+            settings.quiet -> ""
             LiveAvatarState.reply.isNotBlank() -> LiveAvatarState.reply
             expanded -> LiveAvatarState.userText
             state != AvatarState.Idle && state != AvatarState.Listening -> getString(state.label)
             else -> ""
         }
-        bubble.text = text
-        bubble.visibility = if (text.isNotBlank()) View.VISIBLE else View.GONE
+        if (text != bubbleText) {
+            bubbleText = text
+            if (bubbleDismissed != text) bubbleDismissed = null
+        }
+        val show = text.isNotBlank() && text != bubbleDismissed && !hidden
+        if (show) {
+            if (bubble.visibility != View.VISIBLE) {
+                bubble.text = text
+                bubble.visibility = View.VISIBLE
+                bubble.animate().cancel()
+                bubble.scaleX = 0.85f
+                bubble.scaleY = 0.85f
+                bubble.alpha = 0f
+                bubble.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(170).start()
+            } else if (bubble.text.toString() != text) {
+                bubble.text = text
+            }
+        } else {
+            bubble.visibility = View.GONE
+        }
         pauseButton.text = getString(if (LiveAvatarState.paused) R.string.mobile_resume else R.string.mobile_pause)
+        pauseAction.text = pauseButton.text
     }
 
     override fun onDestroy() {

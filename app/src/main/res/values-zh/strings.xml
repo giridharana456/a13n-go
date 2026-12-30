@@ -361,4 +361,15 @@
     <string name="tile_end">结束 Live</string>
     <string name="tile_live_start">启动 Live Mobile</string>
     <string name="shortcut_inbox">收件箱</string>
+    <string name="avatar_size">头像大小</string>
+    <string name="avatar_quiet">安静模式</string>
+    <string name="avatar_quiet_hint">只播放动画，不显示气泡和字幕。</string>
+    <string name="avatar_hide_hour">悬浮头像隐藏 1 小时</string>
+    <string name="avatar_show_now">立即显示悬浮头像</string>
+    <string name="avatar_hidden_left">已隐藏，剩余 %1$d 分钟</string>
+    <string name="avatar_action_chat">聊天</string>
+    <string name="avatar_action_look">造型</string>
+    <string name="avatar_action_size">大小</string>
+    <string name="avatar_action_hide_hour">隐藏1时</string>
+    <string name="chat_copied">已复制</string>
 </resources>

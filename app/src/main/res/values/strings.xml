@@ -362,4 +362,15 @@
     <string name="tile_end">End Live</string>
     <string name="tile_live_start">Start Live Mobile</string>
     <string name="shortcut_inbox">Inbox</string>
+    <string name="avatar_size">Avatar size</string>
+    <string name="avatar_quiet">Quiet mode</string>
+    <string name="avatar_quiet_hint">Animate only — no speech bubbles or captions.</string>
+    <string name="avatar_hide_hour">Hide floating avatar for 1 hour</string>
+    <string name="avatar_show_now">Show floating avatar now</string>
+    <string name="avatar_hidden_left">Hidden for %1$d more min</string>
+    <string name="avatar_action_chat">Chat</string>
+    <string name="avatar_action_look">Look</string>
+    <string name="avatar_action_size">Size</string>
+    <string name="avatar_action_hide_hour">Hide 1h</string>
+    <string name="chat_copied">Copied</string>
 </resources>

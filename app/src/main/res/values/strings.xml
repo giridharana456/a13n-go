@@ -424,4 +424,7 @@
     <string name="chat_suggest_screen">What\'s on my screen?</string>
     <string name="chat_suggest_plan">Plan my day</string>
     <string name="chat_suggest_message">Draft a message</string>
+    <string name="avatar_stop_lock">Stop when the screen locks</string>
+    <string name="avatar_stop_lock_hint">Locking the phone pauses Live Mobile so Nix does not tap behind the lock screen.</string>
+    <string name="avatar_bubble_tool">Working · %1$s</string>
 </resources>

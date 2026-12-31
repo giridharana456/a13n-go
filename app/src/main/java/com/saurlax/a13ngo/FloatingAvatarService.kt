@@ -6,8 +6,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Canvas
 import android.graphics.Color
@@ -108,6 +110,16 @@ class FloatingAvatarService : Service() {
     private var lastTap = 0L
     private val handler = Handler(Looper.getMainLooper())
     private val listener: () -> Unit = { handler.post { refresh() } }
+    /** Locking the phone pauses cross-app control: Nix never taps behind the lock screen. */
+    private val lockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SCREEN_OFF &&
+                AvatarPrefs.load(context).stopOnLock &&
+                LiveAvatarState.active && !LiveAvatarState.paused) {
+                LiveAvatarState.requestTogglePause()
+            }
+        }
+    }
     private val longPress = Runnable {
         if (!::root.isInitialized) return@Runnable
         lastTap = 0L
@@ -402,6 +414,7 @@ class FloatingAvatarService : Service() {
             return
         }
         LiveAvatarState.addListener(listener)
+        registerReceiver(lockReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
         root.post {
             val metrics = resources.displayMetrics
             params.x = (metrics.widthPixels - root.width - dp(8)).coerceAtLeast(0)
@@ -550,7 +563,9 @@ class FloatingAvatarService : Service() {
             settings.quiet -> ""
             LiveAvatarState.reply.isNotBlank() -> LiveAvatarState.reply
             expanded -> LiveAvatarState.userText
-            state != AvatarState.Idle && state != AvatarState.Listening -> getString(state.label)
+            state != AvatarState.Idle && state != AvatarState.Listening ->
+                if (LiveAvatarState.toolName.isNotBlank()) getString(R.string.avatar_bubble_tool, LiveAvatarState.toolName)
+                else getString(state.label)
             else -> ""
         }
         if (text != bubbleText) {
@@ -656,6 +671,7 @@ class FloatingAvatarService : Service() {
 
     override fun onDestroy() {
         LiveAvatarState.removeListener(listener)
+        runCatching { unregisterReceiver(lockReceiver) }
         handler.removeCallbacksAndMessages(null)
         if (::root.isInitialized) {
             try {

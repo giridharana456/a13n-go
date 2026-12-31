@@ -423,4 +423,7 @@
     <string name="chat_suggest_screen">我的屏幕上有什么？</string>
     <string name="chat_suggest_plan">帮我规划今天</string>
     <string name="chat_suggest_message">帮我起草一条消息</string>
+    <string name="avatar_stop_lock">锁屏时停止</string>
+    <string name="avatar_stop_lock_hint">锁屏时暂停 Live Mobile，避免在锁屏后继续点击。</string>
+    <string name="avatar_bubble_tool">执行中 · %1$s</string>
 </resources>

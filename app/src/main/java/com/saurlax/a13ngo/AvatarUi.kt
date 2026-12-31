@@ -85,6 +85,7 @@ internal data class AvatarSettings(
     val quiet: Boolean = false,
     val ghost: Boolean = false,
     val breakReminders: Boolean = true,
+    val stopOnLock: Boolean = true,
 ) {
     val motion get() = AvatarMotion(intensity, idleAnimation, reduceMotion)
 }
@@ -104,6 +105,7 @@ internal object AvatarPrefs {
     private const val QUIET = "avatar_quiet"
     private const val GHOST = "avatar_ghost"
     private const val REMINDERS = "avatar_break_reminders"
+    private const val STOP_LOCK = "avatar_stop_on_lock"
     private const val HIDDEN_UNTIL = "avatar_hidden_until"
 
     fun load(context: Context): AvatarSettings {
@@ -127,6 +129,7 @@ internal object AvatarPrefs {
             quiet = prefs.getBoolean(QUIET, false),
             ghost = prefs.getBoolean(GHOST, false),
             breakReminders = prefs.getBoolean(REMINDERS, true),
+            stopOnLock = prefs.getBoolean(STOP_LOCK, true),
         )
     }
 
@@ -145,6 +148,7 @@ internal object AvatarPrefs {
             .putBoolean(QUIET, settings.quiet)
             .putBoolean(GHOST, settings.ghost)
             .putBoolean(REMINDERS, settings.breakReminders)
+            .putBoolean(STOP_LOCK, settings.stopOnLock)
             .apply()
     }
 
@@ -394,6 +398,14 @@ internal fun AvatarSettingsPanel(
         }
         Text(
             stringResource(R.string.avatar_reminders_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        ToggleRow(stringResource(R.string.avatar_stop_lock), settings.stopOnLock) {
+            onChange(settings.copy(stopOnLock = it))
+        }
+        Text(
+            stringResource(R.string.avatar_stop_lock_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

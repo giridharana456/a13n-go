@@ -363,6 +363,7 @@ class FloatingAvatarService : Service() {
                     startX = params.x
                     startY = params.y
                     moved = false
+                    if (moved) snapToEdge()
                     longPressed = false
                     handler.removeCallbacks(singleTap)
                     handler.removeCallbacks(longPress)
@@ -497,6 +498,15 @@ class FloatingAvatarService : Service() {
         } catch (_: RuntimeException) {
             // The activity could not be opened from this context.
         }
+    }
+
+    /** After a drag the avatar sticks to the nearer side of the screen (DSH-Mobile-style edge hug). */
+    private fun snapToEdge() {
+        val metrics = resources.displayMetrics
+        val left = dp(12)
+        val right = metrics.widthPixels - root.width - dp(12)
+        params.x = if (params.x + root.width / 2 < metrics.widthPixels / 2) left else right
+        clampPosition()
     }
 
     private fun clampPosition() {

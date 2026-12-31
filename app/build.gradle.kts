@@ -47,6 +47,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("com.squareup.okhttp3:okhttp:5.3.2")
     implementation("org.yaml:snakeyaml:2.4")
+    testImplementation("junit:junit:4.13.2")
 }
 
 val runtime = rootProject.layout.projectDirectory.dir(".runtime")

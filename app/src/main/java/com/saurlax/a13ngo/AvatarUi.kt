@@ -411,6 +411,8 @@ internal fun AvatarSettingsPanel(
         ToggleRow(stringResource(R.string.chat_speak_aloud), settings.speakReplies) {
             onChange(settings.copy(speakReplies = it))
         }
+
+        VoiceSettingsPanel()
     }
 }
 

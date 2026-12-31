@@ -407,4 +407,16 @@
     <string name="nix_notice_thinking">思考中…</string>
     <string name="nix_notice_working">正在操作手机：%1$s</string>
     <string name="nix_notice_working_generic">正在操作手机…</string>
+    <string name="voice_section">语音输入</string>
+    <string name="voice_wake">唤醒词</string>
+    <string name="voice_wake_body">说出短语即可免点击对话，使用手机自带的语音识别。</string>
+    <string name="voice_wake_phrase">唤醒短语</string>
+    <string name="voice_hands_free">免提对话</string>
+    <string name="voice_hands_free_body">每次朗读回答后继续聆听，直到不再说话。</string>
+    <string name="voice_speed">朗读速度</string>
+    <string name="voice_battery_note">唤醒词和免提会在对话间隙使用麦克风，耗电更快。</string>
+    <string name="voice_mic">对 Nix 说话</string>
+    <string name="voice_listening_now">正在聆听…</string>
+    <string name="voice_no_mic">语音输入需要麦克风权限</string>
+    <string name="voice_unsupported">此手机不支持语音识别</string>
 </resources>

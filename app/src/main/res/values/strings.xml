@@ -408,4 +408,16 @@
     <string name="nix_notice_thinking">Thinking…</string>
     <string name="nix_notice_working">Working on your phone: %1$s</string>
     <string name="nix_notice_working_generic">Working on your phone…</string>
+    <string name="voice_section">Voice input</string>
+    <string name="voice_wake">Wake word</string>
+    <string name="voice_wake_body">Say the phrase to talk without tapping. Uses the phone\'s speech recognition.</string>
+    <string name="voice_wake_phrase">Wake phrase</string>
+    <string name="voice_hands_free">Hands-free chat</string>
+    <string name="voice_hands_free_body">Keep listening after each spoken answer until you stop talking.</string>
+    <string name="voice_speed">Read-aloud speed</string>
+    <string name="voice_battery_note">Wake word and hands-free use the microphone between turns, so the battery drains faster.</string>
+    <string name="voice_mic">Talk to Nix</string>
+    <string name="voice_listening_now">Listening…</string>
+    <string name="voice_no_mic">Microphone permission is needed for voice input</string>
+    <string name="voice_unsupported">Speech recognition is not available on this phone</string>
 </resources>

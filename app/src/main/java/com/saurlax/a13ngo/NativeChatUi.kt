@@ -61,6 +61,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -91,6 +92,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import java.util.Locale
 
 private val chatLight = lightColorScheme(
@@ -145,6 +148,7 @@ internal fun NativeChat(
     var showModels by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val thread = state.selected
     LaunchedEffect(api, setupAttempt) {
         try {
@@ -189,7 +193,49 @@ internal fun NativeChat(
     BackHandler(enabled = section != null) { state.section = null }
     val chatContext = LocalContext.current
     var chatSettings by remember(chatContext) { mutableStateOf(AvatarPrefs.load(chatContext)) }
-    LaunchedEffect(section, state.navigationRevision) { chatSettings = AvatarPrefs.load(chatContext) }
+    var wakeEnabled by remember(chatContext) { mutableStateOf(VoicePrefs.wake(chatContext)) }
+    var handsFree by remember(chatContext) { mutableStateOf(VoicePrefs.handsFree(chatContext)) }
+    LaunchedEffect(section, state.navigationRevision) {
+        chatSettings = AvatarPrefs.load(chatContext)
+        wakeEnabled = VoicePrefs.wake(chatContext)
+        handsFree = VoicePrefs.handsFree(chatContext)
+    }
+    val voice = remember(chatContext) { VoiceController(chatContext) {} }
+    DisposableEffect(voice) { onDispose { voice.close() } }
+    var voiceTurn by remember(chatContext) { mutableStateOf(false) }
+    var voiceWasRunning by remember(chatContext) { mutableStateOf(false) }
+    val submitVoice: (String) -> Unit = { text ->
+        val trimmed = text.trim()
+        if (trimmed.isNotEmpty()) {
+            if (!state.canSend || state.running || state.writing || state.changingModel) {
+                state.draft = trimmed
+                toastVoice(chatContext, R.string.voice_hands_free)
+            } else {
+                state.draft = trimmed
+                voiceTurn = true
+                scope.launch { state.send(api) }
+            }
+        }
+    }
+    SideEffect { voice.onTextListener(submitVoice) }
+    LaunchedEffect(wakeEnabled, section, state.navigationRevision, state.publishingSetup) {
+        if (wakeEnabled && section == null && !state.publishingSetup) voice.setWake(true) else voice.setWake(false)
+    }
+    LaunchedEffect(state.running) {
+        if (state.running) voiceWasRunning = true
+        else if (voiceWasRunning) {
+            voiceWasRunning = false
+            if (voiceTurn) {
+                voiceTurn = false
+                if (handsFree && voice.permitted()) {
+                    kotlinx.coroutines.delay(600)
+                    if (!state.running) voice.listenOnce()
+                } else {
+                    voice.resumeWake()
+                }
+            }
+        }
+    }
     var ttsReady by remember { mutableStateOf(false) }
     val speech = remember(chatContext) { TextToSpeech(chatContext) { ttsReady = true } }
     DisposableEffect(speech) {
@@ -213,6 +259,7 @@ internal fun NativeChat(
         if (!chatSettings.speakReplies || !ttsReady) return@LaunchedEffect
         val message = lastAssistant ?: return@LaunchedEffect
         val text = (message.content as? ChatContent.Text)?.text ?: return@LaunchedEffect
+        speech.setSpeechRate(VoicePrefs.rate(chatContext))
         speech.speak(text, TextToSpeech.QUEUE_FLUSH, null, message.key)
     }
     val exportMarkdown: () -> Unit = {
@@ -401,6 +448,18 @@ internal fun NativeChat(
                                     scope.launch { state.send(api) }
                                 },
                                 cancel = { scope.launch { state.cancel(api) } },
+                                voiceListening = voice.listening,
+                                onVoice = {
+                                    if (voice.listening || voice.inCommand) voice.stop()
+                                    else if (!voice.permitted()) {
+                                        toastVoice(chatContext, R.string.voice_no_mic)
+                                        micPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+                                    } else if (!android.speech.SpeechRecognizer.isRecognitionAvailable(chatContext)) {
+                                        toastVoice(chatContext, R.string.voice_unsupported)
+                                    } else {
+                                        voice.listenOnce()
+                                    }
+                                },
                             )
                         }
                     }
@@ -613,6 +672,8 @@ private fun ChatComposer(
     canCancel: Boolean,
     send: () -> Unit,
     cancel: () -> Unit,
+    voiceListening: Boolean = false,
+    onVoice: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(26.dp)
@@ -655,6 +716,26 @@ private fun ChatComposer(
                     Text(modelLabel, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge)
                     if (canPickModel) ChatGlyph(ChatIcon.ChevronDown, LocalContentColor.current)
+                }
+            }
+            if (onVoice != null) {
+                val micLabel = stringResource(if (voiceListening) R.string.voice_listening_now else R.string.voice_mic)
+                IconButton(
+                    onClick = onVoice,
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = micLabel },
+                    enabled = enabled && !running,
+                ) {
+                    Box(
+                        Modifier.size(32.dp)
+                            .background(if (voiceListening) colors.primary.copy(alpha = 0.16f) else Color.Transparent, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ChatGlyph(
+                            ChatIcon.Mic,
+                            if (voiceListening) colors.primary else colors.onSurfaceVariant,
+                            glyphSize = 20.dp,
+                        )
+                    }
                 }
             }
             val buttonLabel = stringResource(if (running) R.string.chat_stop else R.string.chat_send)
@@ -914,7 +995,7 @@ internal fun ChatIssueText(issue: ChatIssue, modifier: Modifier = Modifier) {
     Text(text, modifier, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 }
 
-private enum class ChatIcon { History, New, Close, ChevronDown, Send, Stop }
+private enum class ChatIcon { History, New, Close, ChevronDown, Send, Stop, Mic }
 
 @Composable
 private fun ChatIconButton(icon: ChatIcon, label: Int, enabled: Boolean, click: () -> Unit) {
@@ -956,6 +1037,14 @@ private fun ChatGlyph(icon: ChatIcon, color: Color, glyphSize: Dp = 22.dp) {
                 line(12, 5, 18, 11)
             }
             ChatIcon.Stop -> drawRoundRect(color, point(6, 6), Size(12 * unit, 12 * unit), CornerRadius(2 * unit))
+            ChatIcon.Mic -> {
+                drawRoundRect(color, point(8, 3), Size(8 * unit, 12 * unit), CornerRadius(4 * unit),
+                    style = Stroke(1.8f * unit))
+                drawArc(color, 180f, 180f, false, point(5, 10), Size(14 * unit, 10 * unit),
+                    style = Stroke(1.8f * unit, cap = StrokeCap.Round))
+                line(12, 20, 12, 22)
+                line(8, 22, 16, 22)
+            }
         }
     }
 }
@@ -984,3 +1073,7 @@ private fun chatMarkdown(messages: List<ChatMessage>): String = pairToolResults(
     }
     "$heading\n\n${body.trim()}"
 }.trim()
+
+private fun toastVoice(context: android.content.Context, @androidx.annotation.StringRes message: Int) {
+    android.widget.Toast.makeText(context, context.getString(message), android.widget.Toast.LENGTH_SHORT).show()
+}

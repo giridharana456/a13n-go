@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -422,7 +424,21 @@ internal fun NativeChat(
                                     thread != null && state.details == null -> AnimatedGoLogo(
                                         Modifier.align(Alignment.Center).size(52.dp),
                                     )
-                                    else -> ChatLanding(R.string.chat_welcome, R.string.chat_welcome_hint)
+                                    else -> ChatLanding(
+                                        R.string.chat_welcome, R.string.chat_welcome_hint,
+                                        chips = listOf(
+                                            stringResource(R.string.chat_suggest_phone),
+                                            stringResource(R.string.chat_suggest_screen),
+                                            stringResource(R.string.chat_suggest_plan),
+                                            stringResource(R.string.chat_suggest_message),
+                                        ),
+                                        onChip = { text ->
+                                            state.draft = text
+                                            if (state.canSend && !state.running && !state.writing && !state.changingModel && !state.publishingSetup) {
+                                                scope.launch { state.send(api) }
+                                            }
+                                        },
+                                    )
                                 }
                             }
                             ChatFeedback(state, api)
@@ -500,8 +516,9 @@ private fun ChatHeader(
 ) {
     val switchToWeb by rememberUpdatedState(openWeb)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         ChatIconButton(ChatIcon.History, R.string.chat_history, enabled, showHistory)
         Column(
@@ -521,7 +538,11 @@ private fun ChatHeader(
         Box {
             var expanded by remember { mutableStateOf(false) }
             val label = stringResource(R.string.workspace_actions)
-            IconButton(onClick = { expanded = true }, enabled = enabled, modifier = Modifier.semantics { contentDescription = label }) {
+            IconButton(
+                onClick = { expanded = true }, enabled = enabled,
+                modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(Shad.radiusSmall))
+                    .semantics { contentDescription = label },
+            ) {
                 Text("⋮", style = MaterialTheme.typography.headlineSmall)
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
@@ -546,37 +567,52 @@ private fun ChatHeader(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ChatLanding(
     title: Int,
     description: Int? = null,
     issue: ChatIssue? = null,
+    chips: List<String> = emptyList(),
+    onChip: (String) -> Unit = {},
     action: @Composable () -> Unit = {},
 ) {
+    val colors = MaterialTheme.colorScheme
+    val tile = RoundedCornerShape(Shad.radius + 4.dp)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
-            Modifier.size(62.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(21.dp)),
+            Modifier.size(72.dp).background(colors.surface, tile).border(Shad.border, colors.outlineVariant, tile),
             contentAlignment = Alignment.Center,
         ) {
-            Image(painterResource(R.drawable.a13n_logo), contentDescription = null, Modifier.size(54.dp))
+            Image(painterResource(R.drawable.a13n_logo), contentDescription = null, Modifier.size(56.dp))
         }
-        Spacer(Modifier.height(18.dp))
-        Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+        Spacer(Modifier.height(20.dp))
+        Text(stringResource(title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center)
         if (description != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(stringResource(description), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         if (issue != null) {
             Spacer(Modifier.height(8.dp))
             ChatIssueText(issue)
         }
-        Spacer(Modifier.height(12.dp))
+        if (chips.isNotEmpty()) {
+            Spacer(Modifier.height(24.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                maxItemsInEachRow = 2,
+            ) {
+                chips.forEach { chip -> ShadChip(chip, onClick = { onChip(chip) }) }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
         action()
     }
 }
@@ -602,7 +638,7 @@ private fun ChatMessages(state: NativeChatState, api: ChatApi, loadOlder: () -> 
     LazyColumn(
         Modifier.fillMaxSize(),
         reverseLayout = true,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
     ) {
         items(rows, key = { it.key }) { message ->
@@ -676,7 +712,7 @@ private fun ChatComposer(
     onVoice: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(Shad.radius)
     val placeholder = stringResource(R.string.chat_message)
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
@@ -1000,8 +1036,12 @@ private enum class ChatIcon { History, New, Close, ChevronDown, Send, Stop, Mic 
 @Composable
 private fun ChatIconButton(icon: ChatIcon, label: Int, enabled: Boolean, click: () -> Unit) {
     val description = stringResource(label)
-    IconButton(onClick = click, enabled = enabled, modifier = Modifier.semantics { contentDescription = description }) {
-        ChatGlyph(icon, MaterialTheme.colorScheme.onSurface)
+    IconButton(
+        onClick = click, enabled = enabled,
+        modifier = Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(Shad.radiusSmall))
+            .semantics { contentDescription = description },
+    ) {
+        ChatGlyph(icon, MaterialTheme.colorScheme.onSurface, 20.dp)
     }
 }
 

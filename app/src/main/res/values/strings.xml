@@ -420,4 +420,8 @@
     <string name="voice_listening_now">Listening…</string>
     <string name="voice_no_mic">Microphone permission is needed for voice input</string>
     <string name="voice_unsupported">Speech recognition is not available on this phone</string>
+    <string name="chat_suggest_phone">What can you do on my phone?</string>
+    <string name="chat_suggest_screen">What\'s on my screen?</string>
+    <string name="chat_suggest_plan">Plan my day</string>
+    <string name="chat_suggest_message">Draft a message</string>
 </resources>

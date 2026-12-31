@@ -419,4 +419,8 @@
     <string name="voice_listening_now">正在聆听…</string>
     <string name="voice_no_mic">语音输入需要麦克风权限</string>
     <string name="voice_unsupported">此手机不支持语音识别</string>
+    <string name="chat_suggest_phone">手机上你能做什么？</string>
+    <string name="chat_suggest_screen">我的屏幕上有什么？</string>
+    <string name="chat_suggest_plan">帮我规划今天</string>
+    <string name="chat_suggest_message">帮我起草一条消息</string>
 </resources>

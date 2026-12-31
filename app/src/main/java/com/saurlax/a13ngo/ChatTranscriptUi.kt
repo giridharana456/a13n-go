@@ -3,6 +3,7 @@ package com.saurlax.a13ngo
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,15 +44,22 @@ import androidx.compose.ui.window.Dialog
 @Composable
 internal fun ChatTranscriptRow(message: ChatMessage, api: ChatApi, active: Boolean) {
     val user = message.role == ChatRole.User
-    val bubble = RoundedCornerShape(20.dp, 20.dp, 5.dp, 20.dp)
+    val bubble = RoundedCornerShape(18.dp)
+    val card = RoundedCornerShape(Shad.radius)
     val colors = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth(), contentAlignment = if (user) Alignment.CenterEnd else Alignment.CenterStart) {
         when (val content = message.content) {
             is ChatContent.Text -> {
                 Box(if (user) Modifier.fillMaxWidth(0.86f) else Modifier, contentAlignment = Alignment.CenterEnd) {
                     val style = if (user) {
-                        Modifier.background(colors.primaryContainer, bubble).padding(horizontal = 15.dp, vertical = 8.dp)
-                    } else Modifier
+                        Modifier.background(colors.primaryContainer, bubble)
+                            .border(Shad.border, colors.primary.copy(alpha = 0.22f), bubble)
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    } else {
+                        Modifier.background(colors.surface, card)
+                            .border(Shad.border, colors.outlineVariant, card)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    }
                     Column(style, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         if (user || message.role == ChatRole.Failure) {
                             SelectionContainer {
